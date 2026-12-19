@@ -16,7 +16,7 @@ compatibility_date = "2026-11-01"
 [vars]
 LLM_PROVIDER = "gemini"
 LLM_MODEL = "gemini-3.5-flash-lite"
-ALLOWED_ORIGIN = "https://cola1917.github.io"
+ALLOWED_ORIGIN = "https://cola1917.github.io,https://cola1917-github-io-six.vercel.app"
 
 # knowledge.md 作为纯文本模块打包进 Worker，随部署更新。
 [[rules]]
