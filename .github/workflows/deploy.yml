@@ -45,6 +45,9 @@ jobs:
       - name: Build with Astro
         working-directory: website
         run: npm run build
+        env:
+          # 公开的 Worker 地址（聊天代理）；不设时聊天组件自动隐藏。
+          PUBLIC_CHAT_ENDPOINT: https://cola1917-site-agent.wangjiangtao1997.workers.dev
 
       - name: Upload artifact
         if: github.event_name != 'pull_request'

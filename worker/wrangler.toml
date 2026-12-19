@@ -1,0 +1,25 @@
+name = "cola1917-site-agent"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+# 静态站点只跑在 GitHub Pages；这个 Worker 只做代理：
+# 存 API key、校验 Origin、限流、转发流式请求。
+#
+# 敏感项不写在这里，用 secret 注入：
+#   npx wrangler secret put LLM_API_KEY
+#
+# 非敏感配置：
+#   LLM_PROVIDER = "gemini" | "openai"   （openai 兼容端点覆盖 Groq / GLM-4-Flash 等）
+#   LLM_MODEL    = 模型名
+#   LLM_BASE_URL = openai 兼容时的 base url（如 https://api.groq.com/openai/v1）
+#   ALLOWED_ORIGIN = "https://cola1917.github.io"
+[vars]
+LLM_PROVIDER = "gemini"
+LLM_MODEL = "gemini-3.5-flash-lite"
+ALLOWED_ORIGIN = "https://cola1917.github.io"
+
+# knowledge.md 作为纯文本模块打包进 Worker，随部署更新。
+[[rules]]
+type = "Text"
+globs = ["**/*.md"]
+fallthrough = false

@@ -1,0 +1,541 @@
+---
+import type { Locale } from '../lib/i18n';
+
+interface Props {
+  locale?: Locale;
+}
+
+const { locale = 'zh' } = Astro.props;
+
+// Endpoint is baked in at build time (website/.env: PUBLIC_CHAT_ENDPOINT=...).
+// Without it the widget renders hidden so the site stays fully static.
+const endpoint = import.meta.env.PUBLIC_CHAT_ENDPOINT ?? '';
+
+const copy = {
+  zh: {
+    open: '聊聊这些项目',
+    openLabel: '打开对话助手',
+    close: '关闭',
+    title: '作品集助手',
+    subtitle: '基于公开资料回答',
+    placeholder: '问他做了什么 / 我们在招 X 方向的人合适吗…',
+    send: '发送',
+    disclaimer: 'AI 根据公开资料生成，可能有误，以文章和代码为准。',
+    welcome:
+      '你好！我可以回答关于 Jiangtao 的项目、技术栈和求职方向匹配的问题。内容均来自公开资料。',
+    thinking: '正在思考…',
+    error: '出错了，请稍后再试。',
+    suggestions: [
+      '他做过哪些自动驾驶项目？',
+      '我们在招仿真方向的候选人，他合适吗？',
+      '他的开源贡献有哪些？',
+      '具身智能这块他做了什么？',
+    ],
+  },
+  en: {
+    open: 'Ask about this work',
+    openLabel: 'Open chat assistant',
+    close: 'Close',
+    title: 'Portfolio assistant',
+    subtitle: 'Answers from public materials',
+    placeholder: 'Ask what he built / whether he fits an open role…',
+    send: 'Send',
+    disclaimer: 'AI-generated from public materials; may be inaccurate. Articles and code are authoritative.',
+    welcome:
+      "Hi! I can answer questions about Jiangtao's projects, tech stack, and role fit. Everything comes from public materials.",
+    thinking: 'Thinking…',
+    error: 'Something went wrong. Please try again.',
+    suggestions: [
+      'What AD projects has he done?',
+      'We are hiring for simulation — is he a fit?',
+      'What are his open-source contributions?',
+      'What has he done in embodied AI?',
+    ],
+  },
+}[locale];
+---
+
+<div class="chat-widget" data-chat-root data-endpoint={endpoint} hidden={!endpoint}>
+  <button
+    class="chat-fab"
+    type="button"
+    aria-label={copy.openLabel}
+    aria-expanded="false"
+    aria-controls="chat-panel"
+    data-chat-toggle
+  >
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M21 12a8 8 0 0 1-8 8H4l2.2-2.6A8 8 0 1 1 21 12Z"></path>
+      <path d="M8.5 10.5h7M8.5 13.5h4.5"></path>
+    </svg>
+    <span class="chat-fab-label">{copy.open}</span>
+  </button>
+
+  <section
+    id="chat-panel"
+    class="chat-panel"
+    hidden
+    aria-label={copy.title}
+    data-chat-panel
+  >
+    <header class="chat-head">
+      <div>
+        <p class="chat-title">{copy.title}</p>
+        <p class="chat-subtitle">{copy.subtitle}</p>
+      </div>
+      <button class="chat-close" type="button" aria-label={copy.close} data-chat-toggle>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18"></path>
+        </svg>
+      </button>
+    </header>
+
+    <div class="chat-log" data-chat-log aria-live="polite">
+      <p class="chat-msg assistant">{copy.welcome}</p>
+    </div>
+
+    <div class="chat-suggestions" data-chat-suggestions>
+      {copy.suggestions.map((s) => (
+        <button class="chat-chip" type="button" data-suggestion={s}>{s}</button>
+      ))}
+    </div>
+
+    <form class="chat-form" data-chat-form>
+      <label class="chat-visually-hidden" for="chat-input">{copy.placeholder}</label>
+      <textarea
+        id="chat-input"
+        class="chat-input"
+        rows="1"
+        placeholder={copy.placeholder}
+        maxlength="2000"
+        data-chat-input
+        data-thinking={copy.thinking}
+        data-error={copy.error}
+      ></textarea>
+      <button class="chat-send" type="submit" aria-label={copy.send} data-chat-send>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 12h13M13 6l6 6-6 6"></path>
+        </svg>
+      </button>
+    </form>
+    <p class="chat-disclaimer">{copy.disclaimer}</p>
+  </section>
+</div>
+
+<style>
+  /* 全部走 global.css 的 token，深浅色随 html[data-theme] 自动切换。 */
+  .chat-widget {
+    position: fixed;
+    right: clamp(16px, 3vw, 32px);
+    bottom: clamp(16px, 3vw, 32px);
+    z-index: 60;
+    font-family: var(--sans);
+  }
+
+  .chat-fab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.62rem 1.05rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface-strong);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    transition: border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+  }
+
+  .chat-fab:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    transform: translateY(-1px);
+  }
+
+  .chat-fab svg {
+    width: 20px;
+    height: 20px;
+    flex: none;
+  }
+
+  .chat-panel {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 12px);
+    display: flex;
+    flex-direction: column;
+    width: min(24rem, calc(100vw - 2rem));
+    height: min(30rem, calc(100vh - 8rem));
+    border: 1px solid var(--line);
+    border-radius: 1.15rem;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+
+  .chat-panel[hidden] {
+    display: none;
+  }
+
+  .chat-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.9rem 1.1rem 0.75rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .chat-title {
+    margin: 0;
+    font-size: 0.98rem;
+    font-weight: 700;
+    letter-spacing: var(--tracking-heading);
+    color: var(--ink);
+  }
+
+  .chat-subtitle {
+    margin: 0.15rem 0 0;
+    font-size: 0.76rem;
+    color: var(--muted);
+  }
+
+  .chat-close {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    flex: none;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+    transition: color 0.18s ease, border-color 0.18s ease;
+  }
+
+  .chat-close:hover {
+    color: var(--ink);
+    border-color: var(--line);
+  }
+
+  .chat-close svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .chat-log {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 1rem 1.1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    scrollbar-width: thin;
+  }
+
+  .chat-msg {
+    margin: 0;
+    padding: 0.55rem 0.8rem;
+    border-radius: 0.85rem;
+    font-size: 0.88rem;
+    line-height: 1.65;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-width: 92%;
+  }
+
+  .chat-msg.user {
+    align-self: flex-end;
+    background: var(--accent-soft);
+    color: var(--ink);
+    border-bottom-right-radius: 0.3rem;
+  }
+
+  .chat-msg.assistant {
+    align-self: flex-start;
+    background: var(--surface-strong);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    border-bottom-left-radius: 0.3rem;
+  }
+
+  .chat-msg.pending {
+    color: var(--muted);
+    font-style: italic;
+  }
+
+  .chat-suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    padding: 0 1.1rem 0.6rem;
+  }
+
+  .chat-suggestions[hidden] {
+    display: none;
+  }
+
+  .chat-chip {
+    padding: 0.3rem 0.7rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: color 0.18s ease, border-color 0.18s ease;
+  }
+
+  .chat-chip:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .chat-form {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.5rem;
+    padding: 0.7rem 1.1rem 0.4rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .chat-input {
+    flex: 1;
+    resize: none;
+    border: 1px solid var(--line);
+    border-radius: 0.6rem;
+    background: var(--surface-strong);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    padding: 0.5rem 0.7rem;
+    max-height: 6rem;
+  }
+
+  .chat-input::placeholder {
+    color: var(--muted);
+  }
+
+  .chat-input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+    border-color: var(--accent);
+  }
+
+  .chat-send {
+    display: grid;
+    place-items: center;
+    width: 2.35rem;
+    height: 2.35rem;
+    flex: none;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface-strong);
+    color: var(--ink);
+    cursor: pointer;
+    transition: color 0.18s ease, border-color 0.18s ease;
+  }
+
+  .chat-send:hover:not(:disabled) {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .chat-send:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  .chat-send svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .chat-disclaimer {
+    margin: 0;
+    padding: 0.45rem 1.1rem 0.7rem;
+    font-size: 0.7rem;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+
+  .chat-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  @media (max-width: 480px) {
+    .chat-fab-label {
+      display: none;
+    }
+
+    .chat-fab {
+      padding: 0.7rem;
+      border-radius: 999px;
+    }
+
+    .chat-panel {
+      width: calc(100vw - 2rem);
+    }
+  }
+</style>
+
+<script>
+  interface StreamEvent {
+    delta?: string;
+    done?: boolean;
+    error?: string;
+  }
+
+  const root = document.querySelector<HTMLElement>('[data-chat-root]');
+  if (root) {
+    const panel = root.querySelector<HTMLElement>('[data-chat-panel]')!;
+    const log = root.querySelector<HTMLElement>('[data-chat-log]')!;
+    const form = root.querySelector<HTMLFormElement>('[data-chat-form]')!;
+    const input = root.querySelector<HTMLTextAreaElement>('[data-chat-input]')!;
+    const send = root.querySelector<HTMLButtonElement>('[data-chat-send]')!;
+    const suggestions = root.querySelector<HTMLElement>('[data-chat-suggestions]')!;
+    const toggles = root.querySelectorAll<HTMLButtonElement>('[data-chat-toggle]');
+    const copy = {
+      thinking: input.dataset.thinking ?? '',
+      error: input.dataset.error ?? '',
+    };
+
+    const endpoint = root.dataset.endpoint ?? '';
+
+    const history: { role: 'user' | 'assistant'; content: string }[] = [];
+    let busy = false;
+
+    const setOpen = (open: boolean) => {
+      panel.toggleAttribute('hidden', !open);
+      toggles.forEach((t) => t.setAttribute('aria-expanded', String(open)));
+      if (open) input.focus();
+    };
+
+    toggles.forEach((t) =>
+      t.addEventListener('click', () => setOpen(panel.hasAttribute('hidden'))),
+    );
+
+    const append = (role: 'user' | 'assistant', text: string) => {
+      const p = document.createElement('p');
+      p.className = `chat-msg ${role}`;
+      p.textContent = text;
+      log.appendChild(p);
+      log.scrollTop = log.scrollHeight;
+      return p;
+    };
+
+    const locale = document.documentElement.lang.startsWith('zh') ? 'zh' : 'en';
+
+    const stream = async (messages: { role: string; content: string }[]) => {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ messages, locale }),
+      });
+      if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let text = '';
+      let node: HTMLElement | null = null;
+
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n\n');
+        buffer = lines.pop() ?? '';
+        for (const line of lines) {
+          const payload = line.replace(/^data:\s*/, '').trim();
+          if (!payload) continue;
+          let event: StreamEvent;
+          try {
+            event = JSON.parse(payload) as StreamEvent;
+          } catch {
+            continue;
+          }
+          if (event.error) throw new Error(event.error);
+          if (event.delta) {
+            if (!node) {
+              node = append('assistant', '');
+            }
+            text += event.delta;
+            node.textContent = text;
+            log.scrollTop = log.scrollHeight;
+          }
+        }
+      }
+
+      if (!text || !node) throw new Error('empty stream');
+      return { text, node };
+    };
+
+    const ask = async (question: string) => {
+      const trimmed = question.trim();
+      if (!trimmed || busy || !endpoint) return;
+      busy = true;
+      send.disabled = true;
+      suggestions.hidden = true;
+      append('user', trimmed);
+      input.value = '';
+      input.style.height = 'auto';
+      history.push({ role: 'user', content: trimmed });
+
+      const pending = append('assistant', copy.thinking);
+      pending.classList.add('pending');
+
+      try {
+        const { text } = await stream(history);
+        pending.classList.remove('pending');
+        pending.textContent = text;
+        history.push({ role: 'assistant', content: text });
+      } catch {
+        pending.classList.remove('pending');
+        pending.textContent = copy.error;
+        history.pop(); // drop the failed user turn so retry re-sends cleanly
+      } finally {
+        busy = false;
+        send.disabled = false;
+        input.focus();
+        log.scrollTop = log.scrollHeight;
+      }
+    };
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      void ask(input.value);
+    });
+
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        void ask(input.value);
+      }
+    });
+
+    input.addEventListener('input', () => {
+      input.style.height = 'auto';
+      input.style.height = `${Math.min(input.scrollHeight, 96)}px`;
+    });
+
+    suggestions.querySelectorAll<HTMLButtonElement>('[data-suggestion]').forEach((chip) => {
+      chip.addEventListener('click', () => void ask(chip.dataset.suggestion ?? ''));
+    });
+  }
+</script>
