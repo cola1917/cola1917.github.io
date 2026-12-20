@@ -481,6 +481,10 @@ const copy = {
     };
 
     const endpoint = root.dataset.endpoint ?? '';
+    // The env var holds either the bare Worker origin or a full .../chat URL —
+    // normalize both into an explicit chat URL and the summarize base.
+    const base = endpoint.replace(/\/+$/, '').replace(/\/chat$/, '');
+    const chatUrl = `${base}/chat`;
 
     // Astro scopes <style> selectors with a data-astro-cid attribute that only
     // exists on server-rendered nodes. Copy it onto dynamically appended
@@ -515,7 +519,7 @@ const copy = {
     const locale = document.documentElement.lang.startsWith('zh') ? 'zh' : 'en';
 
     const stream = async (messages: { role: string; content: string }[]) => {
-      const response = await fetch(endpoint, {
+      const response = await fetch(chatUrl, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ messages, locale }),
@@ -654,7 +658,6 @@ const copy = {
       const original = emailLink.textContent;
       emailLink.textContent = summarizeCopy || original;
       try {
-        const base = endpoint.replace(/\/chat\/?$/, '');
         const response = await fetch(`${base}/summarize`, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
