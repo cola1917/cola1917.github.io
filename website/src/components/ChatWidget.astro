@@ -174,6 +174,7 @@ const copy = {
   }
 
   .chat-fab {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
@@ -215,24 +216,33 @@ const copy = {
     height: 20px;
     flex: none;
     transform-origin: center;
-    /* Gentle periodic twinkle so the button catches the eye without nagging. */
-    animation: chat-sparkle 8s ease-in-out 2.6s infinite;
   }
 
-  @keyframes chat-sparkle {
-    0%,
-    84%,
+  /* Attention halo: an orange ring breathes out from the button edge every
+     6s — one ring at a time, then quiet. Replaces the icon twinkle. */
+  .chat-fab::after {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border: 2px solid var(--accent);
+    border-radius: 999px;
+    opacity: 0;
+    pointer-events: none;
+    animation: chat-halo 6s ease-out 2.6s infinite;
+  }
+
+  @keyframes chat-halo {
+    0% {
+      opacity: 0.75;
+      transform: scale(1);
+    }
+    22% {
+      opacity: 0;
+      transform: scale(1.45);
+    }
     100% {
-      transform: scale(1) rotate(0deg);
-    }
-    88% {
-      transform: scale(1.22) rotate(12deg);
-    }
-    92% {
-      transform: scale(1.05) rotate(-6deg);
-    }
-    96% {
-      transform: scale(1.1) rotate(4deg);
+      opacity: 0;
+      transform: scale(1.45);
     }
   }
 
@@ -280,7 +290,7 @@ const copy = {
 
   @media (prefers-reduced-motion: reduce) {
     .chat-fab,
-    .chat-fab svg,
+    .chat-fab::after,
     .chat-nudge {
       animation: none;
     }
