@@ -370,12 +370,29 @@ const parseSummary = (raw: string): { subject: string; body: string } | null => 
 // Router
 // ---------------------------------------------------------------------------
 
-export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
-    const url = new URL(request.url);
+const handleRequest = async (request: Request, env: Env): Promise<Response> => {
+  const url = new URL(request.url);
 
     if (request.method === 'GET' && url.pathname === '/health') {
       return json({ ok: true });
+    }
+
+    // CORS preflight: the page posts application/json, so browsers send an
+    // OPTIONS probe first. Answer it for allow-listed origins only; the
+    // Access-Control-Allow-Origin header itself is added by the wrapper below.
+    if (request.method === 'OPTIONS') {
+      const origin = request.headers.get('Origin');
+      if (!origin || !allowedOrigins(env).has(origin)) {
+        return json({ error: 'origin_not_allowed' }, 403);
+      }
+      return new Response(null, {
+        status: 204,
+        headers: {
+          'access-control-allow-methods': 'POST, OPTIONS',
+          'access-control-allow-headers': 'content-type',
+          'access-control-max-age': '86400',
+        },
+      });
     }
 
     const isChat = url.pathname === '/chat';
@@ -448,6 +465,23 @@ export default {
         'cache-control': 'no-store',
         connection: 'keep-alive',
       },
+    });
+};
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const response = await handleRequest(request, env);
+    // CORS: echo the Origin back on every response (including errors) so the
+    // page can read 429/502 statuses instead of a generic network failure.
+    const origin = request.headers.get('Origin');
+    if (!origin || !allowedOrigins(env).has(origin)) return response;
+    const headers = new Headers(response.headers);
+    headers.set('access-control-allow-origin', origin);
+    headers.set('vary', 'Origin');
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
     });
   },
 } satisfies ExportedHandler<Env>;
