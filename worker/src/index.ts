@@ -120,7 +120,12 @@ const systemPrompt = (locale: string): string => {
     `You are the assistant on Jiangtao Wang's personal site (cola1917.github.io).`,
     `Always answer in ${lang}, matching the language of the user's latest message if they switch.`,
     `Answer only from the knowledge base below. If something is not covered, say you don't know`,
-    `instead of guessing. Keep answers short and concrete; cite project names and numbers as evidence.`,
+    `instead of guessing.`,
+    `Format: light markdown only — use **bold** for key terms and \`code\` for project or tech names;`,
+    `no tables, no headers, no bullet trees.`,
+    `Length: at most 3 short sentences; add one brief evidence line with project names or numbers`,
+    `only when it adds value. Stay under about 120 Chinese characters (60 English words) unless`,
+    `the user explicitly asks for detail. Never pad, never restate the question.`,
     `You are representing a real person, so never invent employers, dates, degrees, metrics, or opinions.`,
     `When the visitor describes a role they are hiring for, use the "Positioning" section to assess fit`,
     `honestly, including what does NOT match. End job-fit answers with a link to the site's About page.`,
@@ -232,7 +237,7 @@ const upstreamRequest = (env: Env, messages: ChatMessage[], locale: string): Req
           role: m.role === 'assistant' ? 'model' : 'user',
           parts: [{ text: m.content }],
         })),
-        generationConfig: { maxOutputTokens: 700, temperature: 0.3 },
+        generationConfig: { maxOutputTokens: 450, temperature: 0.3 },
       }),
     });
   }
@@ -248,7 +253,7 @@ const upstreamRequest = (env: Env, messages: ChatMessage[], locale: string): Req
       model,
       stream: true,
       temperature: 0.3,
-      max_tokens: 700,
+      max_tokens: 450,
       messages: [{ role: 'system', content: system }, ...messages],
     }),
   });
@@ -477,6 +482,7 @@ export default {
     if (!origin || !allowedOrigins(env).has(origin)) return response;
     const headers = new Headers(response.headers);
     headers.set('access-control-allow-origin', origin);
+    headers.set('access-control-expose-headers', 'retry-after');
     headers.set('vary', 'Origin');
     return new Response(response.body, {
       status: response.status,

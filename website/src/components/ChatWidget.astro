@@ -306,6 +306,17 @@ const copy = {
     font-style: italic;
   }
 
+  .chat-msg strong {
+    font-weight: 650;
+  }
+
+  .chat-msg code {
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
+    border-radius: 0.3rem;
+    font-size: 0.9em;
+    padding: 0.05rem 0.3rem;
+  }
+
   .chat-suggestions {
     display: flex;
     flex-wrap: wrap;
@@ -506,6 +517,20 @@ const copy = {
       t.addEventListener('click', () => setOpen(panel.hasAttribute('hidden'))),
     );
 
+    // Render the model's markdown emphasis (**bold**, *italic*, `code`,
+    // # headings) as real tags. Everything is HTML-escaped first, so model
+    // output can never inject markup — only the transforms below add tags.
+    const escapeHtml = (s: string) =>
+      s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    const renderMarkdown = (s: string) =>
+      escapeHtml(s)
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/__([^_]+)__/g, '<strong>$1</strong>')
+        .replace(/\*([^*\n]+)\*/g, '<em>$1</em>')
+        .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+        .replace(/^\s{0,3}#{1,6}\s+(.+)$/gm, '<strong>$1</strong>');
+
     const append = (role: 'user' | 'assistant', text: string) => {
       const p = document.createElement('p');
       if (scopeAttr) p.setAttribute(scopeAttr, '');
@@ -561,7 +586,7 @@ const copy = {
               node = append('assistant', '');
             }
             text += event.delta;
-            node.textContent = text;
+            node.innerHTML = renderMarkdown(text);
             log.scrollTop = log.scrollHeight;
           }
         }
@@ -588,7 +613,7 @@ const copy = {
       try {
         const { text } = await stream(history);
         pending.classList.remove('pending');
-        pending.textContent = text;
+        pending.innerHTML = renderMarkdown(text);
         history.push({ role: 'assistant', content: text });
       } catch (err) {
         pending.classList.remove('pending');
