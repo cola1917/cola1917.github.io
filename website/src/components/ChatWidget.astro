@@ -16,6 +16,7 @@ const copy = {
   zh: {
     open: '你好，我是 Jiangtao 👋',
     openLabel: '和 Jiangtao 聊天',
+    nudge: '有问题直接问我，比如：你做过哪些项目？',
     close: '关闭',
     title: '了解我在做什么？',
     subtitle: '基于公开资料回答',
@@ -42,6 +43,7 @@ const copy = {
   en: {
     open: "Hi, I'm Jiangtao 👋",
     openLabel: 'Chat with Jiangtao',
+    nudge: 'Ask me anything — e.g. “What have you built?”',
     close: 'Close',
     title: 'See what I do?',
     subtitle: 'Answers from public materials',
@@ -100,6 +102,8 @@ const copy = {
     </svg>
     <span class="chat-fab-label">{copy.open}</span>
   </button>
+
+  <button class="chat-nudge" type="button" data-chat-nudge hidden>{copy.nudge}</button>
 
   <section
     id="chat-panel"
@@ -184,6 +188,20 @@ const copy = {
     cursor: pointer;
     box-shadow: var(--shadow);
     transition: border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+    /* One-time entrance: hold the from-state during the delay, then release
+       to normal styles so the hover transform keeps working afterwards. */
+    animation: chat-fab-in 0.6s ease 1.2s backwards;
+  }
+
+  @keyframes chat-fab-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 
   .chat-fab:hover {
@@ -196,6 +214,76 @@ const copy = {
     width: 20px;
     height: 20px;
     flex: none;
+    transform-origin: center;
+    /* Gentle periodic twinkle so the button catches the eye without nagging. */
+    animation: chat-sparkle 8s ease-in-out 2.6s infinite;
+  }
+
+  @keyframes chat-sparkle {
+    0%,
+    84%,
+    100% {
+      transform: scale(1) rotate(0deg);
+    }
+    88% {
+      transform: scale(1.22) rotate(12deg);
+    }
+    92% {
+      transform: scale(1.05) rotate(-6deg);
+    }
+    96% {
+      transform: scale(1.1) rotate(4deg);
+    }
+  }
+
+  .chat-nudge {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 12px);
+    max-width: min(17rem, calc(100vw - 2rem));
+    margin: 0;
+    padding: 0.55rem 0.85rem;
+    border: 1px solid var(--line);
+    /* Bottom-right corner pulled in to point at the FAB below. */
+    border-radius: 0.9rem 0.9rem 0.25rem 0.9rem;
+    background: var(--surface-strong);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.83rem;
+    line-height: 1.45;
+    text-align: left;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    animation: chat-nudge-in 0.4s ease;
+    transition: border-color 0.18s ease, color 0.18s ease;
+  }
+
+  .chat-nudge[hidden] {
+    display: none;
+  }
+
+  .chat-nudge:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  @keyframes chat-nudge-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .chat-fab,
+    .chat-fab svg,
+    .chat-nudge {
+      animation: none;
+    }
   }
 
   .chat-panel {
@@ -507,15 +595,69 @@ const copy = {
     const history: { role: 'user' | 'assistant'; content: string }[] = [];
     let busy = false;
 
+    // Assigned further below; opening the panel always dismisses the nudge.
+    let dismissNudge: () => void = () => {};
+
     const setOpen = (open: boolean) => {
       panel.toggleAttribute('hidden', !open);
       toggles.forEach((t) => t.setAttribute('aria-expanded', String(open)));
-      if (open) input.focus();
+      if (open) {
+        dismissNudge();
+        input.focus();
+      }
     };
 
     toggles.forEach((t) =>
       t.addEventListener('click', () => setOpen(panel.hasAttribute('hidden'))),
     );
+
+    // Close when the visitor clicks anywhere outside the widget or presses
+    // Escape. We remember where the press started so that selecting text
+    // inside the panel and releasing outside does NOT close it, and a touch
+    // scroll that starts outside (no click event) is unaffected.
+    let pressedOutside = false;
+    document.addEventListener('pointerdown', (event) => {
+      const target = event.target as Node | null;
+      pressedOutside = !!target && !root.contains(target);
+    });
+    document.addEventListener('click', (event) => {
+      if (!pressedOutside || panel.hasAttribute('hidden')) return;
+      const target = event.target as Node | null;
+      if (target && !root.contains(target)) setOpen(false);
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !panel.hasAttribute('hidden')) setOpen(false);
+    });
+
+    // First visit per session: a small tip above the FAB, auto-hides after
+    // 5s, click opens the chat. Never shown again once seen or once the
+    // visitor opens the panel on their own.
+    const nudge = root.querySelector<HTMLButtonElement>('[data-chat-nudge]');
+    const NUDGE_KEY = 'chat-nudge-seen';
+    let nudgeShow: number | undefined;
+    let nudgeHide: number | undefined;
+    dismissNudge = () => {
+      window.clearTimeout(nudgeShow);
+      window.clearTimeout(nudgeHide);
+      if (nudge) nudge.hidden = true;
+    };
+    if (nudge) {
+      nudge.addEventListener('click', () => {
+        setOpen(true);
+      });
+      try {
+        if (!sessionStorage.getItem(NUDGE_KEY)) {
+          nudgeShow = window.setTimeout(() => {
+            sessionStorage.setItem(NUDGE_KEY, '1');
+            if (!panel.hasAttribute('hidden')) return;
+            nudge.hidden = false;
+            nudgeHide = window.setTimeout(dismissNudge, 5000);
+          }, 1800);
+        }
+      } catch {
+        /* storage blocked — simply never show the nudge */
+      }
+    }
 
     // Render the model's markdown emphasis (**bold**, *italic*, `code`,
     // # headings) as real tags. Everything is HTML-escaped first, so model
