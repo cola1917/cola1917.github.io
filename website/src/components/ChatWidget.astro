@@ -14,14 +14,14 @@ const endpoint = import.meta.env.PUBLIC_CHAT_ENDPOINT ?? '';
 
 const copy = {
   zh: {
-    open: '聊聊这些项目',
-    openLabel: '打开对话助手',
+    open: '你好，我是 Jiangtao 👋',
+    openLabel: '和 Jiangtao 聊天',
     close: '关闭',
     title: '了解我在做什么？',
     subtitle: '基于公开资料回答',
-    placeholder: '问他做了什么 / 我们在招 X 方向的人合适吗…',
+    placeholder: '你做过什么 / 我们在招 X 方向的人合适吗…',
     send: '发送',
-    contact: '如果在和我的助手交流中有任何疑问，欢迎 ',
+    contact: '如果聊天中有任何疑问，欢迎 ',
     contactLink: 'email',
     contactEnd: '。',
     summarizing: '正在整理…',
@@ -29,25 +29,25 @@ const copy = {
     upstreamError: '模型暂时繁忙，请稍后再试。',
     disclaimer: 'AI 根据公开资料生成，可能有误，以文章和代码为准。',
     welcome:
-      '你好！我可以回答关于 Jiangtao 的项目、技术栈和求职方向匹配的问题。内容均来自公开资料。',
+      '你好！我是 Jiangtao。你可以直接问我做过什么项目、用什么技术栈，或者和你们招聘方向是否匹配。内容均来自公开资料。',
     thinking: '正在思考…',
     error: '出错了，请稍后再试。',
     suggestions: [
-      '他做过哪些自动驾驶项目？',
-      '我们在招仿真方向的候选人，他合适吗？',
-      '他的开源贡献有哪些？',
-      '具身智能这块他做了什么？',
+      '你做过哪些自动驾驶项目？',
+      '我们在招仿真方向的候选人，你合适吗？',
+      '你的开源贡献有哪些？',
+      '具身智能这块你做了什么？',
     ],
   },
   en: {
-    open: 'Ask about this work',
-    openLabel: 'Open chat assistant',
+    open: "Hi, I'm Jiangtao 👋",
+    openLabel: 'Chat with Jiangtao',
     close: 'Close',
     title: 'See what I do?',
     subtitle: 'Answers from public materials',
-    placeholder: 'Ask what he built / whether he fits an open role…',
+    placeholder: "What have you built / would you fit an open role we're hiring for…",
     send: 'Send',
-    contact: 'If anything came up while chatting with my assistant, feel free to ',
+    contact: 'If anything came up while chatting, feel free to ',
     contactLink: 'email me',
     contactEnd: '.',
     summarizing: 'Summarizing…',
@@ -55,14 +55,14 @@ const copy = {
     upstreamError: 'The model is busy right now. Please try again shortly.',
     disclaimer: 'AI-generated from public materials; may be inaccurate. Articles and code are authoritative.',
     welcome:
-      "Hi! I can answer questions about Jiangtao's projects, tech stack, and role fit. Everything comes from public materials.",
+      "Hi, I'm Jiangtao. Ask me what I've built, what tech I work with, or whether I'd fit a role you're hiring for. Everything comes from public materials.",
     thinking: 'Thinking…',
     error: 'Something went wrong. Please try again.',
     suggestions: [
-      'What AD projects has he done?',
-      'We are hiring for simulation — is he a fit?',
-      'What are his open-source contributions?',
-      'What has he done in embodied AI?',
+      'What AD projects have you done?',
+      'We are hiring for simulation — are you a fit?',
+      'What are your open-source contributions?',
+      'What have you done in embodied AI?',
     ],
   },
 }[locale];
@@ -543,7 +543,7 @@ const copy = {
 
     const locale = document.documentElement.lang.startsWith('zh') ? 'zh' : 'en';
 
-    const stream = async (messages: { role: string; content: string }[]) => {
+    const stream = async (messages: { role: string; content: string }[], node: HTMLElement) => {
       const response = await fetch(chatUrl, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -563,7 +563,6 @@ const copy = {
       const decoder = new TextDecoder();
       let buffer = '';
       let text = '';
-      let node: HTMLElement | null = null;
 
       for (;;) {
         const { done, value } = await reader.read();
@@ -582,9 +581,7 @@ const copy = {
           }
           if (event.error) throw new Error(event.error);
           if (event.delta) {
-            if (!node) {
-              node = append('assistant', '');
-            }
+            node.classList.remove('pending'); // real content arrived — drop the thinking style
             text += event.delta;
             node.innerHTML = renderMarkdown(text);
             log.scrollTop = log.scrollHeight;
@@ -592,8 +589,8 @@ const copy = {
         }
       }
 
-      if (!text || !node) throw new Error('empty stream');
-      return { text, node };
+      if (!text) throw new Error('empty stream');
+      return { text };
     };
 
     const ask = async (question: string) => {
@@ -611,20 +608,26 @@ const copy = {
       pending.classList.add('pending');
 
       try {
-        const { text } = await stream(history);
+        const { text } = await stream(history, pending);
         pending.classList.remove('pending');
         pending.innerHTML = renderMarkdown(text);
         history.push({ role: 'assistant', content: text });
       } catch (err) {
-        pending.classList.remove('pending');
         const status = (err as { status?: number }).status;
-        if (status === 429) {
-          const seconds = (err as { retryAfter?: number }).retryAfter || 60;
-          pending.textContent = copy.rateLimited.replace('{s}', String(seconds));
-        } else if (status === 502 || status === 503) {
-          pending.textContent = copy.upstreamError;
+        const seconds = (err as { retryAfter?: number }).retryAfter || 60;
+        const message =
+          status === 429
+            ? copy.rateLimited.replace('{s}', String(seconds))
+            : status === 502 || status === 503
+              ? copy.upstreamError
+              : copy.error;
+        if (pending.classList.contains('pending')) {
+          // nothing streamed yet — the bubble still shows the thinking text
+          pending.classList.remove('pending');
+          pending.textContent = message;
         } else {
-          pending.textContent = copy.error;
+          // partial answer already rendered — keep it and note the failure below
+          pending.insertAdjacentHTML('beforeend', `<br>${escapeHtml(message)}`);
         }
         history.pop(); // drop the failed user turn so retry re-sends cleanly
       } finally {
