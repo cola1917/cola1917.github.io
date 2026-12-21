@@ -14,9 +14,8 @@ const endpoint = import.meta.env.PUBLIC_CHAT_ENDPOINT ?? '';
 
 const copy = {
   zh: {
-    open: '你好，我是 Jiangtao 👋',
     openLabel: '和 Jiangtao 聊天',
-    nudge: '有问题直接问我，比如：你做过哪些项目？',
+    nudge: '你好，我是 Jiangtao 👋 有问题直接问我～',
     close: '关闭',
     title: '了解我在做什么？',
     subtitle: '基于公开资料回答',
@@ -41,9 +40,8 @@ const copy = {
     ],
   },
   en: {
-    open: "Hi, I'm Jiangtao 👋",
     openLabel: 'Chat with Jiangtao',
-    nudge: 'Ask me anything — e.g. “What have you built?”',
+    nudge: "Hi, I'm Jiangtao 👋 Ask me anything!",
     close: 'Close',
     title: 'See what I do?',
     subtitle: 'Answers from public materials',
@@ -100,7 +98,6 @@ const copy = {
         </radialGradient>
       </defs>
     </svg>
-    <span class="chat-fab-label">{copy.open}</span>
   </button>
 
   <button class="chat-nudge" type="button" data-chat-nudge hidden>{copy.nudge}</button>
@@ -177,49 +174,83 @@ const copy = {
     position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.62rem 1.05rem;
+    justify-content: center;
+    padding: 0.85rem;
     border: 1px solid var(--line);
     border-radius: 999px;
     background: var(--surface-strong);
     color: var(--ink);
     font: inherit;
-    font-size: 0.9rem;
-    font-weight: 600;
     cursor: pointer;
     box-shadow: var(--shadow);
-    transition: border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+    transition: border-color 0.18s ease, background-color 0.18s ease,
+      transform 0.18s ease;
     /* One-time entrance: hold the from-state during the delay, then release
        to normal styles so the hover transform keeps working afterwards. */
-    animation: chat-fab-in 0.6s ease 1.2s backwards;
+    animation: chat-fab-in 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) 1.2s backwards;
   }
 
   @keyframes chat-fab-in {
     from {
       opacity: 0;
-      transform: translateY(10px);
+      transform: translateY(12px) scale(0.6);
+    }
+    60% {
+      opacity: 1;
+      transform: translateY(0) scale(1.08);
     }
     to {
       opacity: 1;
-      transform: translateY(0);
+      transform: translateY(0) scale(1);
     }
   }
 
+  /* Hover inverts the button: orange field, white star, slight enlarge. */
   .chat-fab:hover {
+    background: var(--accent);
     border-color: var(--accent);
-    color: var(--accent);
-    transform: translateY(-1px);
+    transform: scale(1.08);
+  }
+
+  .chat-fab:hover svg path {
+    fill: #fff;
+  }
+
+  .chat-fab:active {
+    transform: scale(0.92);
   }
 
   .chat-fab svg {
-    width: 20px;
-    height: 20px;
+    width: 22px;
+    height: 22px;
     flex: none;
     transform-origin: center;
+    transition: transform 0.18s ease;
+    /* Low-frequency twinkle, time-offset from the halo cycle so only one
+       motion is ever active at a time. */
+    animation: chat-sparkle 12s ease-in-out 5.6s infinite;
+  }
+
+  .chat-fab svg path {
+    transition: fill 0.18s ease;
+  }
+
+  @keyframes chat-sparkle {
+    0%,
+    6%,
+    100% {
+      transform: scale(1) rotate(0deg);
+    }
+    2.5% {
+      transform: scale(1.28) rotate(14deg);
+    }
+    4.5% {
+      transform: scale(1.04) rotate(-6deg);
+    }
   }
 
   /* Attention halo: an orange ring breathes out from the button edge every
-     6s — one ring at a time, then quiet. Replaces the icon twinkle. */
+     6s — one ring at a time, then quiet. */
   .chat-fab::after {
     content: '';
     position: absolute;
@@ -243,6 +274,38 @@ const copy = {
     100% {
       opacity: 0;
       transform: scale(1.45);
+    }
+  }
+
+  /* The visitor is using the chat — hold all idle motion still. */
+  .chat-fab[aria-expanded='true']::after,
+  .chat-fab[aria-expanded='true'] svg {
+    animation-play-state: paused;
+  }
+
+  /* Click starburst: six dots fly outward from the icon and vanish. Each dot
+     is a span spawned by JS with its own --a angle. */
+  .chat-burst {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    margin: -3.5px 0 0 -3.5px;
+    border-radius: 50%;
+    background: var(--accent);
+    pointer-events: none;
+    animation: chat-burst 0.6s ease-out forwards;
+  }
+
+  @keyframes chat-burst {
+    0% {
+      opacity: 0.9;
+      transform: rotate(var(--a)) translateX(11px) scale(1);
+    }
+    100% {
+      opacity: 0;
+      transform: rotate(var(--a)) translateX(36px) scale(0.3);
     }
   }
 
@@ -291,6 +354,7 @@ const copy = {
   @media (prefers-reduced-motion: reduce) {
     .chat-fab,
     .chat-fab::after,
+    .chat-fab svg,
     .chat-nudge {
       animation: none;
     }
@@ -551,10 +615,6 @@ const copy = {
   }
 
   @media (max-width: 480px) {
-    .chat-fab-label {
-      display: none;
-    }
-
     .chat-fab {
       padding: 0.7rem;
       border-radius: 999px;
@@ -604,14 +664,25 @@ const copy = {
 
     const history: { role: 'user' | 'assistant'; content: string }[] = [];
     let busy = false;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    // Assigned further below; opening the panel always dismisses the nudge.
+    // Tip-bubble rotation stops for good once the visitor opens the chat.
+    let tipsStopped = false;
+
+    // Assigned further below; opening the panel always dismisses the tip.
     let dismissNudge: () => void = () => {};
 
     const setOpen = (open: boolean) => {
       panel.toggleAttribute('hidden', !open);
       toggles.forEach((t) => t.setAttribute('aria-expanded', String(open)));
       if (open) {
+        // The visitor engaged — no more tip bubbles for this session.
+        tipsStopped = true;
+        try {
+          sessionStorage.setItem('chat-tip-stopped', '1');
+        } catch {
+          /* storage blocked */
+        }
         dismissNudge();
         input.focus();
       }
@@ -620,6 +691,22 @@ const copy = {
     toggles.forEach((t) =>
       t.addEventListener('click', () => setOpen(panel.hasAttribute('hidden'))),
     );
+
+    // Starburst on FAB press: six dots scatter outward, then remove
+    // themselves. Skipped entirely under prefers-reduced-motion.
+    const fab = root.querySelector<HTMLButtonElement>('.chat-fab');
+    fab?.addEventListener('click', () => {
+      if (reducedMotion) return;
+      for (let i = 0; i < 6; i += 1) {
+        const dot = document.createElement('span');
+        // Runtime nodes need the Astro scope attribute or scoped CSS misses.
+        if (scopeAttr) dot.setAttribute(scopeAttr, '');
+        dot.className = 'chat-burst';
+        dot.style.setProperty('--a', `${i * 60 + (i % 2 === 0 ? -7 : 7)}deg`);
+        dot.addEventListener('animationend', () => dot.remove());
+        fab.appendChild(dot);
+      }
+    });
 
     // Close when the visitor clicks anywhere outside the widget or presses
     // Escape. We remember where the press started so that selecting text
@@ -639,33 +726,78 @@ const copy = {
       if (event.key === 'Escape' && !panel.hasAttribute('hidden')) setOpen(false);
     });
 
-    // First visit per session: a small tip above the FAB, auto-hides after
-    // 5s, click opens the chat. Never shown again once seen or once the
-    // visitor opens the panel on their own.
+    // Rotating tip bubble above the FAB, like a live-chat widget: the
+    // greeting ~1.8s after load, then a different example question every
+    // 25–40s, each shown for 6s. Quota: at most 3 tips per session and each
+    // tip at most once; rotation stops forever once the chat is opened
+    // (setOpen above). Clicking a tip opens the panel with the question
+    // pre-filled in the input — never auto-sent.
     const nudge = root.querySelector<HTMLButtonElement>('[data-chat-nudge]');
-    const NUDGE_KEY = 'chat-nudge-seen';
-    let nudgeShow: number | undefined;
-    let nudgeHide: number | undefined;
+    const chips = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-suggestion]'))
+      .map((c) => c.dataset.suggestion ?? '')
+      .filter(Boolean);
+    const greeting = (nudge?.textContent ?? '').trim();
+    const tips = [
+      ...(greeting ? [{text: greeting, ask: chips[0] ?? ''}] : []),
+      ...chips.map((text) => ({text, ask: text})),
+    ];
+    const TIP_COUNT_KEY = 'chat-tip-count';
+    const MAX_TIPS = 3;
+    let tShow: number | undefined;
+    let tHide: number | undefined;
+    let tNext: number | undefined;
+
     dismissNudge = () => {
-      window.clearTimeout(nudgeShow);
-      window.clearTimeout(nudgeHide);
+      window.clearTimeout(tShow);
+      window.clearTimeout(tHide);
+      window.clearTimeout(tNext);
       if (nudge) nudge.hidden = true;
     };
+
     if (nudge) {
       nudge.addEventListener('click', () => {
+        const ask = nudge.dataset.ask ?? '';
+        if (ask) {
+          input.value = ask;
+          input.dispatchEvent(new Event('input', {bubbles: true}));
+        }
         setOpen(true);
       });
+
+      let storageOk = true;
+      let shown = 0;
       try {
-        if (!sessionStorage.getItem(NUDGE_KEY)) {
-          nudgeShow = window.setTimeout(() => {
-            sessionStorage.setItem(NUDGE_KEY, '1');
-            if (!panel.hasAttribute('hidden')) return;
-            nudge.hidden = false;
-            nudgeHide = window.setTimeout(dismissNudge, 5000);
-          }, 1800);
-        }
+        const stored = sessionStorage.getItem(TIP_COUNT_KEY);
+        if (stored !== null) shown = Number.parseInt(stored, 10) || 0;
+        if (sessionStorage.getItem('chat-tip-stopped') === '1') tipsStopped = true;
       } catch {
-        /* storage blocked — simply never show the nudge */
+        storageOk = false; // storage blocked — never show tips
+      }
+
+      if (storageOk && !tipsStopped && !reducedMotion && tips.length > 0 && shown < MAX_TIPS) {
+        const schedule = (delay: number) => {
+          if (tipsStopped) return;
+          tShow = window.setTimeout(show, delay);
+        };
+        const show = () => {
+          if (tipsStopped || !panel.hasAttribute('hidden')) return;
+          if (shown >= MAX_TIPS || shown >= tips.length) return;
+          const tip = tips[shown];
+          shown += 1;
+          try {
+            sessionStorage.setItem(TIP_COUNT_KEY, String(shown));
+          } catch {
+            /* ignore */
+          }
+          nudge.textContent = tip.text;
+          nudge.dataset.ask = tip.ask;
+          nudge.hidden = false;
+          tHide = window.setTimeout(() => {
+            nudge.hidden = true;
+            schedule(25000 + Math.random() * 15000);
+          }, 6000);
+        };
+        schedule(1800);
       }
     }
 
