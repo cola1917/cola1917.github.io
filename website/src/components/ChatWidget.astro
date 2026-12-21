@@ -176,13 +176,13 @@ const copy = {
     align-items: center;
     justify-content: center;
     padding: 0.85rem;
-    border: 1px solid var(--line);
+    border: 1px solid transparent;
     border-radius: 999px;
-    background: var(--surface-strong);
+    background: transparent;
     color: var(--ink);
     font: inherit;
     cursor: pointer;
-    box-shadow: var(--shadow);
+    box-shadow: none;
     transition: border-color 0.18s ease, background-color 0.18s ease,
       transform 0.18s ease;
     /* One-time entrance: hold the from-state during the delay, then release
@@ -205,11 +205,12 @@ const copy = {
     }
   }
 
-  /* Hover inverts the button: orange field, white star, slight enlarge. */
+  /* Hover inverts the button: an orange field fades in under the star,
+     the star turns white, the whole button enlarges. */
   .chat-fab:hover {
     background: var(--accent);
     border-color: var(--accent);
-    transform: scale(1.08);
+    transform: scale(1.1);
   }
 
   .chat-fab:hover svg path {
@@ -228,7 +229,7 @@ const copy = {
     transition: transform 0.18s ease;
     /* Low-frequency twinkle, time-offset from the halo cycle so only one
        motion is ever active at a time. */
-    animation: chat-sparkle 12s ease-in-out 5.6s infinite;
+    animation: chat-sparkle 8s ease-in-out 4.6s infinite;
   }
 
   .chat-fab svg path {
@@ -237,24 +238,24 @@ const copy = {
 
   @keyframes chat-sparkle {
     0%,
-    6%,
+    9%,
     100% {
       transform: scale(1) rotate(0deg);
     }
-    2.5% {
-      transform: scale(1.28) rotate(14deg);
+    4% {
+      transform: scale(1.35) rotate(16deg);
     }
-    4.5% {
-      transform: scale(1.04) rotate(-6deg);
+    7% {
+      transform: scale(1.06) rotate(-8deg);
     }
   }
 
-  /* Attention halo: an orange ring breathes out from the button edge every
-     6s — one ring at a time, then quiet. */
+  /* Attention halo: a bold orange ring sweeps out from the icon every 6s,
+     travelling almost twice the button size before dissolving. */
   .chat-fab::after {
     content: '';
     position: absolute;
-    inset: -2px;
+    inset: 0;
     border: 2px solid var(--accent);
     border-radius: 999px;
     opacity: 0;
@@ -264,16 +265,16 @@ const copy = {
 
   @keyframes chat-halo {
     0% {
-      opacity: 0.75;
+      opacity: 0.85;
       transform: scale(1);
     }
-    22% {
+    30% {
       opacity: 0;
-      transform: scale(1.45);
+      transform: scale(1.9);
     }
     100% {
       opacity: 0;
-      transform: scale(1.45);
+      transform: scale(1.9);
     }
   }
 
