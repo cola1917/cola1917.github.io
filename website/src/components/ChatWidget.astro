@@ -175,7 +175,7 @@ const copy = {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 0.85rem;
+    padding: 0.95rem;
     border: 1px solid transparent;
     border-radius: 999px;
     background: transparent;
@@ -183,89 +183,86 @@ const copy = {
     font: inherit;
     cursor: pointer;
     box-shadow: none;
-    transition: border-color 0.18s ease, background-color 0.18s ease,
-      transform 0.18s ease;
-    /* One-time entrance: hold the from-state during the delay, then release
-       to normal styles so the hover transform keeps working afterwards. */
-    animation: chat-fab-in 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) 1.2s backwards;
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+    /* Entrance: lift up and grow, flip over, land back at rest with a brief
+       brighten flash — then the Gemini ripples take over. backwards holds
+       the from-state during the delay; no forwards fill, so the hover
+       transform keeps working after the entrance finishes. */
+    animation: chat-fab-in 1.8s ease-in-out 0.8s backwards;
   }
 
   @keyframes chat-fab-in {
-    from {
+    0% {
       opacity: 0;
-      transform: translateY(12px) scale(0.6);
+      transform: translateY(18px) scale(0.55) perspective(600px) rotateY(0deg);
+      filter: brightness(1);
     }
-    60% {
+    22% {
       opacity: 1;
-      transform: translateY(0) scale(1.08);
+      transform: translateY(-8px) scale(1.18) perspective(600px) rotateY(0deg);
+      filter: brightness(1);
     }
-    to {
+    55% {
       opacity: 1;
-      transform: translateY(0) scale(1);
+      transform: translateY(-8px) scale(1.18) perspective(600px) rotateY(180deg);
+      filter: brightness(1);
+    }
+    78% {
+      opacity: 1;
+      transform: translateY(0) scale(1) perspective(600px) rotateY(360deg);
+      filter: brightness(2.1);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0) scale(1) perspective(600px) rotateY(360deg);
+      filter: brightness(1);
     }
   }
 
-  /* Hover inverts the button: an orange field fades in under the star,
-     the star turns white, the whole button enlarges. */
+  /* Hover = float up and grow. No background fill — the star keeps its own
+     Gemini gradient. */
   .chat-fab:hover {
-    background: var(--accent);
-    border-color: var(--accent);
-    transform: scale(1.1);
-  }
-
-  .chat-fab:hover svg path {
-    fill: #fff;
+    transform: translateY(-3px) scale(1.12);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
   }
 
   .chat-fab:active {
-    transform: scale(0.92);
+    transform: translateY(-1px) scale(0.95);
   }
 
   .chat-fab svg {
-    width: 22px;
-    height: 22px;
+    width: 27px;
+    height: 27px;
     flex: none;
-    transform-origin: center;
-    transition: transform 0.18s ease;
-    /* Low-frequency twinkle, time-offset from the halo cycle so only one
-       motion is ever active at a time. */
-    animation: chat-sparkle 8s ease-in-out 4.6s infinite;
   }
 
-  .chat-fab svg path {
-    transition: fill 0.18s ease;
-  }
-
-  @keyframes chat-sparkle {
-    0%,
-    9%,
-    100% {
-      transform: scale(1) rotate(0deg);
-    }
-    4% {
-      transform: scale(1.35) rotate(16deg);
-    }
-    7% {
-      transform: scale(1.06) rotate(-8deg);
-    }
-  }
-
-  /* Attention halo: a bold orange ring sweeps out from the icon every 6s,
-     travelling almost twice the button size before dissolving. */
+  /* Breathing ripples in Gemini tones: two gradient rings offset by half a
+     cycle, so a ring drifts out roughly every 3s while the panel is closed.
+     The mask carves the middle out, leaving only a 2px gradient ring. */
+  .chat-fab::before,
   .chat-fab::after {
     content: '';
     position: absolute;
-    inset: 0;
-    border: 2px solid var(--accent);
+    inset: -2px;
+    padding: 2px;
     border-radius: 999px;
+    background: linear-gradient(135deg, #9168c0 0%, #5684d1 52%, #1ba1e3 100%);
     opacity: 0;
     pointer-events: none;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
     animation: chat-halo 6s ease-out 2.6s infinite;
+  }
+
+  .chat-fab::before {
+    animation-delay: 5.6s;
   }
 
   @keyframes chat-halo {
     0% {
-      opacity: 0.85;
+      opacity: 0.9;
       transform: scale(1);
     }
     30% {
@@ -279,8 +276,8 @@ const copy = {
   }
 
   /* The visitor is using the chat — hold all idle motion still. */
-  .chat-fab[aria-expanded='true']::after,
-  .chat-fab[aria-expanded='true'] svg {
+  .chat-fab[aria-expanded='true']::before,
+  .chat-fab[aria-expanded='true']::after {
     animation-play-state: paused;
   }
 
@@ -294,7 +291,8 @@ const copy = {
     height: 7px;
     margin: -3.5px 0 0 -3.5px;
     border-radius: 50%;
-    background: var(--accent);
+    /* Gemini palette; JS cycles the exact hue per dot. */
+    background: #5684d1;
     pointer-events: none;
     animation: chat-burst 0.6s ease-out forwards;
   }
@@ -354,8 +352,8 @@ const copy = {
 
   @media (prefers-reduced-motion: reduce) {
     .chat-fab,
+    .chat-fab::before,
     .chat-fab::after,
-    .chat-fab svg,
     .chat-nudge {
       animation: none;
     }
@@ -667,25 +665,27 @@ const copy = {
     let busy = false;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    // Tip-bubble rotation stops for good once the visitor opens the chat.
+    // Tip rotation halts for good only once the visitor actually sends a
+    // message; merely opening the panel just dismisses the current tip.
+    // Keys are versioned (v2): stale flags from older builds must not
+    // permanently silence the tips in an existing tab.
     let tipsStopped = false;
+    const TIP_COUNT_KEY = 'chat-tip-v2-count';
+    const TIP_SENT_KEY = 'chat-tip-v2-sent';
 
-    // Assigned further below; opening the panel always dismisses the tip.
+    // Assigned further below; opening the panel dismisses the current tip,
+    // closing it resumes the rotation.
     let dismissNudge: () => void = () => {};
+    let resumeTips: () => void = () => {};
 
     const setOpen = (open: boolean) => {
       panel.toggleAttribute('hidden', !open);
       toggles.forEach((t) => t.setAttribute('aria-expanded', String(open)));
       if (open) {
-        // The visitor engaged — no more tip bubbles for this session.
-        tipsStopped = true;
-        try {
-          sessionStorage.setItem('chat-tip-stopped', '1');
-        } catch {
-          /* storage blocked */
-        }
         dismissNudge();
         input.focus();
+      } else {
+        resumeTips();
       }
     };
 
@@ -703,6 +703,8 @@ const copy = {
         // Runtime nodes need the Astro scope attribute or scoped CSS misses.
         if (scopeAttr) dot.setAttribute(scopeAttr, '');
         dot.className = 'chat-burst';
+        // Cycle the Gemini palette (purple → blue → cyan) across the dots.
+        dot.style.background = ['#9168c0', '#5684d1', '#1ba1e3'][i % 3];
         dot.style.setProperty('--a', `${i * 60 + (i % 2 === 0 ? -7 : 7)}deg`);
         dot.addEventListener('animationend', () => dot.remove());
         fab.appendChild(dot);
@@ -730,9 +732,10 @@ const copy = {
     // Rotating tip bubble above the FAB, like a live-chat widget: the
     // greeting ~1.8s after load, then a different example question every
     // 25–40s, each shown for 6s. Quota: at most 3 tips per session and each
-    // tip at most once; rotation stops forever once the chat is opened
-    // (setOpen above). Clicking a tip opens the panel with the question
-    // pre-filled in the input — never auto-sent.
+    // tip at most once; rotation stops for good only once the visitor
+    // actually sends a message (ask below) — merely opening the panel hides
+    // the current tip and closing it resumes the rotation. Clicking a tip
+    // opens the panel with the question pre-filled — never auto-sent.
     const nudge = root.querySelector<HTMLButtonElement>('[data-chat-nudge]');
     const chips = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-suggestion]'))
       .map((c) => c.dataset.suggestion ?? '')
@@ -742,16 +745,15 @@ const copy = {
       ...(greeting ? [{text: greeting, ask: chips[0] ?? ''}] : []),
       ...chips.map((text) => ({text, ask: text})),
     ];
-    const TIP_COUNT_KEY = 'chat-tip-count';
     const MAX_TIPS = 3;
     let tShow: number | undefined;
     let tHide: number | undefined;
-    let tNext: number | undefined;
 
     dismissNudge = () => {
       window.clearTimeout(tShow);
       window.clearTimeout(tHide);
-      window.clearTimeout(tNext);
+      tShow = undefined;
+      tHide = undefined;
       if (nudge) nudge.hidden = true;
     };
 
@@ -770,34 +772,51 @@ const copy = {
       try {
         const stored = sessionStorage.getItem(TIP_COUNT_KEY);
         if (stored !== null) shown = Number.parseInt(stored, 10) || 0;
-        if (sessionStorage.getItem('chat-tip-stopped') === '1') tipsStopped = true;
+        if (sessionStorage.getItem(TIP_SENT_KEY) === '1') tipsStopped = true;
       } catch {
         storageOk = false; // storage blocked — never show tips
       }
 
-      if (storageOk && !tipsStopped && !reducedMotion && tips.length > 0 && shown < MAX_TIPS) {
-        const schedule = (delay: number) => {
-          if (tipsStopped) return;
-          tShow = window.setTimeout(show, delay);
-        };
-        const show = () => {
-          if (tipsStopped || !panel.hasAttribute('hidden')) return;
-          if (shown >= MAX_TIPS || shown >= tips.length) return;
-          const tip = tips[shown];
-          shown += 1;
-          try {
-            sessionStorage.setItem(TIP_COUNT_KEY, String(shown));
-          } catch {
-            /* ignore */
-          }
-          nudge.textContent = tip.text;
-          nudge.dataset.ask = tip.ask;
-          nudge.hidden = false;
-          tHide = window.setTimeout(() => {
-            nudge.hidden = true;
-            schedule(25000 + Math.random() * 15000);
-          }, 6000);
-        };
+      // Tips are static content (only their entrance animates), so they are
+      // shown even under prefers-reduced-motion — only the motion is off.
+      const schedule = (delay: number) => {
+        if (tipsStopped || !storageOk) return;
+        window.clearTimeout(tShow);
+        tShow = window.setTimeout(() => {
+          tShow = undefined;
+          show();
+        }, delay);
+      };
+      const show = () => {
+        if (tipsStopped || !panel.hasAttribute('hidden')) return;
+        if (shown >= MAX_TIPS || shown >= tips.length) return;
+        const tip = tips[shown];
+        shown += 1;
+        try {
+          sessionStorage.setItem(TIP_COUNT_KEY, String(shown));
+        } catch {
+          /* ignore */
+        }
+        nudge.textContent = tip.text;
+        nudge.dataset.ask = tip.ask;
+        nudge.hidden = false;
+        tHide = window.setTimeout(() => {
+          nudge.hidden = true;
+          tHide = undefined;
+          schedule(25000 + Math.random() * 15000);
+        }, 6000);
+      };
+
+      // Called when the panel closes: restart the rotation with a fresh
+      // random delay (no-op if a timer is already pending or the quota is
+      // spent). No-op when the visitor has already sent a message.
+      resumeTips = () => {
+        if (tipsStopped || !storageOk || tShow !== undefined || tHide !== undefined) return;
+        if (shown >= MAX_TIPS || shown >= tips.length) return;
+        schedule(25000 + Math.random() * 15000);
+      };
+
+      if (storageOk && !tipsStopped && tips.length > 0 && shown < MAX_TIPS) {
         schedule(1800);
       }
     }
@@ -881,6 +900,14 @@ const copy = {
     const ask = async (question: string) => {
       const trimmed = question.trim();
       if (!trimmed || busy || !endpoint) return;
+      // The visitor is chatting now — retire the tip bubbles for good.
+      tipsStopped = true;
+      try {
+        sessionStorage.setItem(TIP_SENT_KEY, '1');
+      } catch {
+        /* storage blocked */
+      }
+      dismissNudge();
       busy = true;
       send.disabled = true;
       suggestions.hidden = true;
