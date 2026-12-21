@@ -236,49 +236,35 @@ const copy = {
     flex: none;
   }
 
-  /* Breathing ripples in Gemini tones: two gradient rings offset by half a
-     cycle, so a ring drifts out roughly every 3s while the panel is closed.
-     The mask carves the middle out, leaving only a 2px gradient ring. */
-  .chat-fab::before,
-  .chat-fab::after {
-    content: '';
+  /* Idle particle breath: every ~3s the icon exhales a puff of small
+     Gemini-colored motes that drift outward, brighten, then dissolve — the
+     "breathing" cue as particles instead of rings. JS spawns the motes as
+     spans (each with its own --a angle, distance, size and duration). */
+  .chat-particle {
     position: absolute;
-    inset: -2px;
-    padding: 2px;
-    border-radius: 999px;
-    background: linear-gradient(135deg, #9168c0 0%, #5684d1 52%, #1ba1e3 100%);
-    opacity: 0;
+    left: 50%;
+    top: 50%;
+    width: var(--size, 5px);
+    height: var(--size, 5px);
+    margin: calc(var(--size, 5px) / -2) 0 0 calc(var(--size, 5px) / -2);
+    border-radius: 50%;
+    background: var(--c, #5684d1);
     pointer-events: none;
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    animation: chat-halo 6s ease-out 2.6s infinite;
+    animation: chat-particle var(--dur, 1.5s) ease-out forwards;
   }
 
-  .chat-fab::before {
-    animation-delay: 5.6s;
-  }
-
-  @keyframes chat-halo {
+  @keyframes chat-particle {
     0% {
-      opacity: 0.9;
-      transform: scale(1);
-    }
-    30% {
       opacity: 0;
-      transform: scale(1.9);
+      transform: rotate(var(--a)) translateX(9px) scale(0.4);
+    }
+    22% {
+      opacity: 0.95;
     }
     100% {
       opacity: 0;
-      transform: scale(1.9);
+      transform: rotate(var(--a)) translateX(var(--dist, 34px)) scale(1);
     }
-  }
-
-  /* The visitor is using the chat — hold all idle motion still. */
-  .chat-fab[aria-expanded='true']::before,
-  .chat-fab[aria-expanded='true']::after {
-    animation-play-state: paused;
   }
 
   /* Click starburst: six dots fly outward from the icon and vanish. Each dot
@@ -312,6 +298,11 @@ const copy = {
     position: absolute;
     right: 0;
     bottom: calc(100% + 12px);
+    /* The widget itself shrink-wraps to the FAB (~60px), so an abs-positioned
+       bubble would inherit that sliver of available width and stack one
+       character per line. Pin the bubble to its own content width instead,
+       capped so it never leaves the viewport. */
+    width: max-content;
     max-width: min(17rem, calc(100vw - 2rem));
     margin: 0;
     padding: 0.55rem 0.85rem;
@@ -352,8 +343,7 @@ const copy = {
 
   @media (prefers-reduced-motion: reduce) {
     .chat-fab,
-    .chat-fab::before,
-    .chat-fab::after,
+    .chat-particle,
     .chat-nudge {
       animation: none;
     }
@@ -710,6 +700,38 @@ const copy = {
         fab.appendChild(dot);
       }
     });
+
+    // Particle breath: every ~3s the icon exhales a puff of Gemini-colored
+    // motes that drift outward and dissolve — the breathing cue, as
+    // particles. Nothing spawns while the panel is open (the visitor is
+    // already engaged), and the whole loop never starts under
+    // prefers-reduced-motion.
+    const GEMINI = ['#9168c0', '#5684d1', '#1ba1e3'];
+    const puff = () => {
+      if (!fab || !panel.hasAttribute('hidden')) return;
+      for (let i = 0; i < 6; i += 1) {
+        const mote = document.createElement('span');
+        if (scopeAttr) mote.setAttribute(scopeAttr, '');
+        mote.className = 'chat-particle';
+        mote.style.setProperty('--a', `${Math.round(Math.random() * 360)}deg`);
+        mote.style.setProperty('--dist', `${22 + Math.round(Math.random() * 22)}px`);
+        mote.style.setProperty('--size', `${3 + Math.round(Math.random() * 3)}px`);
+        mote.style.setProperty('--dur', `${(1.2 + Math.random() * 0.7).toFixed(2)}s`);
+        mote.style.setProperty('--c', GEMINI[i % 3]);
+        mote.addEventListener('animationend', () => mote.remove());
+        fab.appendChild(mote);
+      }
+    };
+    if (fab && !reducedMotion) {
+      // First puff waits out the 1.8s entrance (0.8s delay + 1.8s run).
+      window.setTimeout(() => {
+        puff();
+        window.setInterval(() => {
+          if (!panel.hasAttribute('hidden')) return; // paused while open
+          puff();
+        }, 3000);
+      }, 3400);
+    }
 
     // Close when the visitor clicks anywhere outside the widget or presses
     // Escape. We remember where the press started so that selecting text
