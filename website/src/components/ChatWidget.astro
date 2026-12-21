@@ -98,14 +98,18 @@ const copy = {
         </radialGradient>
       </defs>
     </svg>
-    <!-- Electric arcs in a dragon-ball-style transformation crackle: four
-         jagged, forking bolts that shoot from the star toward the corners,
-         near-white cores with Gemini glow. Hidden until the toss lands. -->
+    <!-- Dragon-ball transformation lightning: six sharp forking bolts that
+         erupt from the star and shoot well PAST the button edge (coordinates
+         run outside the 0-64 viewBox; the svg paints with overflow: visible).
+         Each bolt = a jagged trunk plus a fork subpath, near-white core with
+         Gemini glow. Hidden until the toss lands. -->
     <svg class="chat-fab-bolt" viewBox="0 0 64 64" aria-hidden="true">
-      <path d="M29 27 L21 17 L25 19 L14 5 M24 18 L15 13"></path>
-      <path d="M36 26 L45 15 L41 18 L51 4 M43 17 L52 12"></path>
-      <path d="M28 37 L19 46 L23 43 L11 58 M22 44 L13 49"></path>
-      <path d="M37 37 L46 45 L42 43 L54 59 M44 44 L53 49"></path>
+      <path d="M27 26 L17 16 L22 14 L8 3 L12 1 L-7 -12 M17 16 L4 12"></path>
+      <path d="M37 25 L47 15 L42 13 L57 3 L53 1 L72 -9 M47 15 L60 12"></path>
+      <path d="M17 31 L3 27 L7 33 L-9 30 M3 27 L-6 21"></path>
+      <path d="M47 32 L61 28 L57 34 L73 31 M61 28 L71 23"></path>
+      <path d="M26 39 L15 49 L20 51 L6 61 L10 63 L-6 74 M15 49 L3 45"></path>
+      <path d="M38 39 L49 50 L44 52 L58 62 L54 64 L71 75 M49 50 L61 47"></path>
     </svg>
   </button>
 
@@ -272,13 +276,16 @@ const copy = {
     transform: scale(1.06);
   }
 
-  /* Electric arcs live on the button surface: two jagged strokes, always
-     visible, with their dashes flowing so the current reads as alive. */
+  /* Dragon-ball lightning lives OUTSIDE the disc too: the svg box matches
+     the button but its content overflows it (bolt coordinates run past the
+     64x64 viewBox), so the bolts burst past the button silhouette instead of
+     hiding under the star. pointer-events keeps clicks on the button. */
   .chat-fab-bolt {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
+    overflow: visible;
     pointer-events: none;
   }
 
@@ -287,23 +294,59 @@ const copy = {
     stroke: #eaf6ff;
     stroke-width: 2.6;
     stroke-linecap: round;
-    stroke-linejoin: round;
-    /* Hidden until the toss lands — nothing crackles mid-flight. */
+    /* Miter joins keep the zigzag corners razor-sharp, like real lightning. */
+    stroke-linejoin: miter;
+    stroke-miterlimit: 4;
+    /* Hidden until the toss lands — nothing crackles mid-flight. Solid
+       strokes: dashed breaks made the bolts read as dotted rays, not
+       lightning, so the life comes from the stepped flicker the landed
+       rule attaches instead. */
     opacity: 0;
-    stroke-dasharray: 4 6;
-    filter: drop-shadow(0 0 4px #1ba1e3) drop-shadow(0 0 11px #5684d1);
-    animation: chat-arc 1.4s linear infinite;
+    filter: drop-shadow(0 0 3px #1ba1e3) drop-shadow(0 0 9px #5684d1)
+      drop-shadow(0 0 18px rgba(145, 104, 192, 0.55));
   }
 
-  /* Lower bolts glow violet instead of cyan. */
-  .chat-fab-bolt path:nth-child(3),
-  .chat-fab-bolt path:nth-child(4) {
-    filter: drop-shadow(0 0 4px #9168c0) drop-shadow(0 0 11px #5684d1);
+  /* Even-numbered bolts glow violet instead of cyan, so the six bolts
+     alternate Gemini cyan/violet halos. */
+  .chat-fab-bolt path:nth-child(even) {
+    filter: drop-shadow(0 0 3px #9168c0) drop-shadow(0 0 9px #5684d1)
+      drop-shadow(0 0 18px rgba(27, 161, 227, 0.5));
   }
 
+  /* Irregular electricity flicker: hard (steps) jumps between brightness
+     levels, so the resident bolts crackle instead of pulsing smoothly.
+     Attached only by the landed rule — mid-toss the bolts stay at
+     opacity 0 (an opacity animation here would light them up early). */
   @keyframes chat-arc {
-    to {
-      stroke-dashoffset: -10;
+    0% {
+      opacity: 0.9;
+    }
+    9% {
+      opacity: 0.62;
+    }
+    14% {
+      opacity: 1;
+    }
+    31% {
+      opacity: 0.75;
+    }
+    38% {
+      opacity: 0.95;
+    }
+    52% {
+      opacity: 0.68;
+    }
+    57% {
+      opacity: 1;
+    }
+    76% {
+      opacity: 0.8;
+    }
+    83% {
+      opacity: 0.92;
+    }
+    100% {
+      opacity: 0.9;
     }
   }
 
@@ -313,7 +356,7 @@ const copy = {
      resident declarations below keep everything visible. */
   .chat-fab-landed .chat-fab-bolt path {
     opacity: 0.9;
-    animation: chat-arc 1.4s linear infinite, chat-arc-flare 0.7s ease-out;
+    animation: chat-arc 3.2s steps(1, end) infinite, chat-arc-flare 0.7s ease-out;
   }
 
   /* Higher specificity than the base .chat-fab::after (same pseudo-element,
@@ -327,11 +370,13 @@ const copy = {
   @keyframes chat-arc-flare {
     0% {
       opacity: 1;
-      filter: drop-shadow(0 0 8px #1ba1e3) drop-shadow(0 0 18px #5684d1);
+      filter: drop-shadow(0 0 6px #1ba1e3) drop-shadow(0 0 16px #5684d1)
+        drop-shadow(0 0 32px rgba(145, 104, 192, 0.75));
     }
     100% {
       opacity: 0.9;
-      filter: drop-shadow(0 0 3px #1ba1e3) drop-shadow(0 0 7px #5684d1);
+      filter: drop-shadow(0 0 3px #1ba1e3) drop-shadow(0 0 9px #5684d1)
+        drop-shadow(0 0 18px rgba(145, 104, 192, 0.55));
     }
   }
 
