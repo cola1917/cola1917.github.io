@@ -191,50 +191,68 @@ const copy = {
     cursor: pointer;
     box-shadow: none;
     transition: transform 0.18s ease, box-shadow 0.18s ease;
-    /* Entrance: lift up and grow, flip over, land back at rest with a brief
-       brighten flash — then the heartbeat, electric arcs and particle
-       stream take over. backwards holds the from-state during the delay;
-       no forwards fill, so the hover transform keeps working afterwards. */
-    animation: chat-fab-in 1.8s ease-in-out 0.8s backwards;
+    /* Entrance = coin toss: the button is thrown up while spinning three
+       full turns (1080deg), hangs at the apex, falls, lands with a
+       brightness flash and a lightning flare (chat-fab-landed), squashes,
+       and settles just above full size (chat-fab-big = 1.06). backwards
+       holds the from-state during the delay; no forwards fill, so the
+       hover transform keeps working afterwards. */
+    animation: chat-fab-in 2.4s ease-in-out 0.8s backwards;
   }
 
   @keyframes chat-fab-in {
     0% {
       opacity: 0;
-      transform: translateY(18px) scale(0.55) perspective(600px) rotateY(0deg);
+      transform: translateY(34px) scale(0.5) perspective(700px) rotateY(0deg);
       filter: brightness(1);
+      /* Thrown upward, decelerating into the apex. */
+      animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
     }
-    22% {
+    18% {
       opacity: 1;
-      transform: translateY(-8px) scale(1.18) perspective(600px) rotateY(0deg);
-      filter: brightness(1);
+      transform: translateY(-48px) scale(1.3) perspective(700px) rotateY(210deg);
+      filter: brightness(1.12);
+      animation-timing-function: ease-in-out;
     }
-    55% {
-      opacity: 1;
-      transform: translateY(-8px) scale(1.18) perspective(600px) rotateY(180deg);
-      filter: brightness(1);
+    38% {
+      transform: translateY(-52px) scale(1.35) perspective(700px) rotateY(470deg);
+      filter: brightness(1.18);
+      /* Falling, accelerating toward the ground. */
+      animation-timing-function: cubic-bezier(0.5, 0, 0.85, 0.6);
     }
-    78% {
-      opacity: 1;
-      transform: translateY(0) scale(1) perspective(600px) rotateY(360deg);
-      filter: brightness(2.1);
+    66% {
+      transform: translateY(-14px) scale(1.18) perspective(700px) rotateY(830deg);
+      filter: brightness(1.1);
+      animation-timing-function: ease-in;
+    }
+    82% {
+      transform: translateY(0) scale(1) perspective(700px) rotateY(1060deg);
+      /* Impact highlight — the lightning flares with it (JS adds
+         chat-fab-landed on animationend). */
+      filter: brightness(2.2);
+      animation-timing-function: ease-out;
+    }
+    90% {
+      transform: translateY(0) scale(0.93) perspective(700px) rotateY(1080deg);
+      filter: brightness(1.7);
+      animation-timing-function: ease-out;
     }
     100% {
       opacity: 1;
-      transform: translateY(0) scale(1) perspective(600px) rotateY(360deg);
+      transform: translateY(0) scale(1.06) perspective(700px) rotateY(1080deg);
       filter: brightness(1);
     }
   }
 
-  /* Hover = float up and grow. No background fill — the star keeps its own
-     Gemini gradient. */
+  /* Hover = float up and grow past the settled size. No background fill —
+     the star keeps its own Gemini gradient. */
   .chat-fab:hover {
-    transform: translateY(-3px) scale(1.12);
+    transform: translateY(-3px) scale(1.2);
     box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
   }
 
   .chat-fab:active {
-    transform: translateY(-1px) scale(0.95);
+    transform: translateY(-1px) scale(0.97);
   }
 
   .chat-fab-star {
@@ -242,33 +260,18 @@ const copy = {
     height: 34px;
     flex: none;
     transform-origin: center;
-    /* Heartbeat: a lub-dub double pulse at the head of every 2.4s cycle,
-       then stillness — starts once the entrance flip has finished. */
-    animation: chat-heartbeat 2.4s ease-in-out 3s infinite;
   }
 
-  @keyframes chat-heartbeat {
-    0%,
-    50%,
-    100% {
-      transform: scale(1);
-    }
-    5% {
-      transform: scale(1.18);
-    }
-    11% {
-      transform: scale(1);
-    }
-    17% {
-      transform: scale(1.1);
-    }
-    25% {
-      transform: scale(1);
-    }
+  /* After the coin-toss entrance lands, settle just above full size
+     (1.06 — smaller than the 1.35 apex, matching the keyframes' end state
+     so there is no dip). A class added by JS (not fill-mode: forwards)
+     keeps the hover transform free to take over. */
+  .chat-fab-big {
+    transform: scale(1.06);
   }
 
-  /* Electric arcs over the button surface: two jagged strokes that flicker
-     for ~300ms every 5s (offset by 0.2s), glowing in Gemini cyan/blue. */
+  /* Electric arcs live on the button surface: two jagged strokes, always
+     visible, with their dashes flowing so the current reads as alive. */
   .chat-fab-bolt {
     position: absolute;
     inset: 0;
@@ -283,37 +286,55 @@ const copy = {
     stroke-width: 2.2;
     stroke-linecap: round;
     stroke-linejoin: round;
-    opacity: 0;
+    opacity: 0.9;
+    stroke-dasharray: 7 9;
     filter: drop-shadow(0 0 3px #1ba1e3) drop-shadow(0 0 7px #5684d1);
-    animation: chat-arc 5s linear 3.6s infinite;
+    animation: chat-arc 1.4s linear infinite;
   }
 
   .chat-fab-bolt path:nth-child(2) {
     stroke: #9168c0;
-    animation-delay: 3.8s;
   }
 
   @keyframes chat-arc {
-    0%,
-    100% {
-      opacity: 0;
-    }
-    1.5% {
-      opacity: 1;
-    }
-    3% {
-      opacity: 0.15;
-    }
-    4.5% {
-      opacity: 0.9;
-    }
-    6% {
-      opacity: 0;
+    to {
+      stroke-dashoffset: -16;
     }
   }
 
-  /* Surface flash riding along with the arcs: a cool electric sheen washes
-     over the button face, double-flickering in the same instant. */
+  /* Landing flare: the instant the toss touches down, the arcs spike to
+     full brightness with a wide glow and the surface sheen washes bright —
+     then both decay back to the resident state over 0.7s. */
+  .chat-fab-landed .chat-fab-bolt path {
+    animation: chat-arc 1.4s linear infinite, chat-arc-flare 0.7s ease-out;
+  }
+
+  .chat-fab-landed::after {
+    animation: chat-land-flash 0.7s ease-out;
+  }
+
+  @keyframes chat-arc-flare {
+    0% {
+      opacity: 1;
+      filter: drop-shadow(0 0 8px #1ba1e3) drop-shadow(0 0 18px #5684d1);
+    }
+    100% {
+      opacity: 0.9;
+      filter: drop-shadow(0 0 3px #1ba1e3) drop-shadow(0 0 7px #5684d1);
+    }
+  }
+
+  @keyframes chat-land-flash {
+    0% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0.16;
+    }
+  }
+
+  /* A faint constant electric sheen over the button face, sitting under
+     the arcs — no animation of its own, so it survives reduced-motion. */
   .chat-fab::after {
     content: '';
     position: absolute;
@@ -325,34 +346,12 @@ const copy = {
       rgba(86, 132, 209, 0.18) 55%,
       transparent 75%
     );
-    opacity: 0;
+    opacity: 0.16;
     pointer-events: none;
-    animation: chat-surface-flash 5s linear 3.6s infinite;
   }
 
-  @keyframes chat-surface-flash {
-    0%,
-    100% {
-      opacity: 0;
-    }
-    1.5% {
-      opacity: 0.9;
-    }
-    3% {
-      opacity: 0.1;
-    }
-    4.5% {
-      opacity: 0.7;
-    }
-    6% {
-      opacity: 0;
-    }
-  }
-
-  /* The visitor is using the chat — hold all idle motion still. */
-  .chat-fab[aria-expanded='true'] .chat-fab-star,
-  .chat-fab[aria-expanded='true'] .chat-fab-bolt path,
-  .chat-fab[aria-expanded='true']::after {
+  /* The visitor is using the chat — hold the arc flow still. */
+  .chat-fab[aria-expanded='true'] .chat-fab-bolt path {
     animation-play-state: paused;
   }
 
@@ -463,7 +462,6 @@ const copy = {
 
   @media (prefers-reduced-motion: reduce) {
     .chat-fab,
-    .chat-fab-star,
     .chat-fab-bolt path,
     .chat-fab::after,
     .chat-particle,
@@ -808,6 +806,24 @@ const copy = {
     // Starburst on FAB press: six dots scatter outward, then remove
     // themselves. Skipped entirely under prefers-reduced-motion.
     const fab = root.querySelector<HTMLButtonElement>('.chat-fab');
+    // Settle at 1.06 and arm the landing flare once the coin-toss entrance
+    // lands — classes rather than fill-mode: forwards, so hover keeps
+    // control of the transform. With reduced motion there is no entrance
+    // to finish, so apply the settle now (and skip the toss entirely).
+    if (fab) {
+      if (reducedMotion) {
+        fab.classList.add('chat-fab-big');
+      } else {
+        fab.addEventListener('animationend', (event) => {
+          if (
+            event.target === fab &&
+            (event as AnimationEvent).animationName === 'chat-fab-in'
+          ) {
+            fab.classList.add('chat-fab-big', 'chat-fab-landed');
+          }
+        });
+      }
+    }
     fab?.addEventListener('click', () => {
       if (reducedMotion) return;
       for (let i = 0; i < 6; i += 1) {
