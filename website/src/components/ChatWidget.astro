@@ -701,36 +701,44 @@ const copy = {
       }
     });
 
-    // Particle breath: every ~3s the icon exhales a puff of Gemini-colored
-    // motes that drift outward and dissolve — the breathing cue, as
-    // particles. Nothing spawns while the panel is open (the visitor is
-    // already engaged), and the whole loop never starts under
-    // prefers-reduced-motion.
+    // Continuous particle drift: the icon streams single Gemini motes
+    // outward every 400-800ms instead of periodic puffs. The stream pauses
+    // while the panel is open, never spawns in a background tab (timers are
+    // throttled there and animationend never fires, so motes would pile up
+    // and dump on return), caps live motes, and clears the field the moment
+    // the tab is hidden.
     const GEMINI = ['#9168c0', '#5684d1', '#1ba1e3'];
-    const puff = () => {
-      if (!fab || !panel.hasAttribute('hidden')) return;
-      for (let i = 0; i < 6; i += 1) {
-        const mote = document.createElement('span');
-        if (scopeAttr) mote.setAttribute(scopeAttr, '');
-        mote.className = 'chat-particle';
-        mote.style.setProperty('--a', `${Math.round(Math.random() * 360)}deg`);
-        mote.style.setProperty('--dist', `${22 + Math.round(Math.random() * 22)}px`);
-        mote.style.setProperty('--size', `${3 + Math.round(Math.random() * 3)}px`);
-        mote.style.setProperty('--dur', `${(1.2 + Math.random() * 0.7).toFixed(2)}s`);
-        mote.style.setProperty('--c', GEMINI[i % 3]);
-        mote.addEventListener('animationend', () => mote.remove());
-        fab.appendChild(mote);
-      }
+    const MAX_MOTES = 16;
+    const spawnMote = () => {
+      if (!fab) return;
+      const mote = document.createElement('span');
+      if (scopeAttr) mote.setAttribute(scopeAttr, '');
+      mote.className = 'chat-particle';
+      mote.style.setProperty('--a', `${Math.round(Math.random() * 360)}deg`);
+      mote.style.setProperty('--dist', `${22 + Math.round(Math.random() * 22)}px`);
+      mote.style.setProperty('--size', `${3 + Math.round(Math.random() * 3)}px`);
+      mote.style.setProperty('--dur', `${(1.2 + Math.random() * 0.7).toFixed(2)}s`);
+      mote.style.setProperty('--c', GEMINI[Math.floor(Math.random() * 3)]);
+      mote.addEventListener('animationend', () => mote.remove());
+      fab.appendChild(mote);
+    };
+    const drift = () => {
+      // Reschedule first: a throttled background tick then costs at most
+      // one missed mote instead of a queued pile.
+      window.setTimeout(drift, 400 + Math.random() * 400);
+      if (!fab || document.hidden) return;
+      if (!panel.hasAttribute('hidden')) return;
+      if (fab.querySelectorAll('.chat-particle').length >= MAX_MOTES) return;
+      spawnMote();
     };
     if (fab && !reducedMotion) {
-      // First puff waits out the 1.8s entrance (0.8s delay + 1.8s run).
-      window.setTimeout(() => {
-        puff();
-        window.setInterval(() => {
-          if (!panel.hasAttribute('hidden')) return; // paused while open
-          puff();
-        }, 3000);
-      }, 3400);
+      // Start after the 1.8s entrance (0.8s delay + 1.8s run).
+      window.setTimeout(drift, 3400);
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && fab) {
+          fab.querySelectorAll('.chat-particle').forEach((m) => m.remove());
+        }
+      });
     }
 
     // Close when the visitor clicks anywhere outside the widget or presses
@@ -810,7 +818,15 @@ const copy = {
         }, delay);
       };
       const show = () => {
-        if (tipsStopped || !panel.hasAttribute('hidden')) return;
+        if (tipsStopped) return;
+        // Never burn a tip nobody can see: in a background tab the display
+        // window elapses invisibly, silently eating the quota. Retry soon
+        // instead of consuming.
+        if (document.hidden) {
+          schedule(5000);
+          return;
+        }
+        if (!panel.hasAttribute('hidden')) return;
         if (shown >= MAX_TIPS || shown >= tips.length) return;
         const tip = tips[shown];
         shown += 1;
@@ -837,6 +853,25 @@ const copy = {
         if (shown >= MAX_TIPS || shown >= tips.length) return;
         schedule(25000 + Math.random() * 15000);
       };
+
+      // Coming back to the tab: timers were throttled while hidden, so a
+      // tip that pops right after return gets a fresh 6s window, and if
+      // none is scheduled the next tip arrives almost immediately instead
+      // of making the visitor wait out a full 25-40s.
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden || tipsStopped || !storageOk) return;
+        if (shown >= MAX_TIPS || shown >= tips.length) return;
+        if (nudge.hidden === false) {
+          window.clearTimeout(tHide);
+          tHide = window.setTimeout(() => {
+            nudge.hidden = true;
+            tHide = undefined;
+            schedule(25000 + Math.random() * 15000);
+          }, 6000);
+        } else if (tShow === undefined && tHide === undefined && panel.hasAttribute('hidden')) {
+          schedule(1500);
+        }
+      });
 
       if (storageOk && !tipsStopped && tips.length > 0 && shown < MAX_TIPS) {
         schedule(1800);
