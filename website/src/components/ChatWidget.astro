@@ -77,6 +77,8 @@ const copy = {
     aria-controls="chat-panel"
     data-chat-toggle
   >
+    <!-- Persistent SSJ aura halo behind the star: a blurred Gemini glow that
+         fades in at the landing burst and keeps breathing for good. -->
     <!-- Google Gemini sparkle, verbatim from Google's own asset
          (gstatic gemini_sparkle_v002) — the assistant is powered by Gemini. -->
     <svg class="chat-fab-star" viewBox="0 0 28 28" aria-hidden="true">
@@ -98,22 +100,11 @@ const copy = {
         </radialGradient>
       </defs>
     </svg>
-    <!-- SSJ2-style bio-electric sparks: nine needle-thin jagged bolts of
-         irregular length ringing the star, each with its own flicker rhythm
-         (inline --dur/--d), four of them forking. Coordinates run outside
-         the 0-64 viewBox at the tips; the svg paints with overflow: visible.
-         Hidden until the toss lands. -->
-    <svg class="chat-fab-bolt" viewBox="0 0 64 64" aria-hidden="true">
-      <path style="--dur:3.4s;--d:-0.6s" d="M26 25 L18 16 L22 14 L11 5 L14 3 M18 16 L9 18"></path>
-      <path style="--dur:2.8s;--d:-1.9s" d="M29 19 L26 9 L30 10 L28 -2"></path>
-      <path style="--dur:3.9s;--d:-2.7s" d="M37 24 L45 15 L41 13 L50 3 M45 15 L54 18"></path>
-      <path style="--dur:3.1s;--d:-0.2s" d="M46 30 L57 27 L54 32 L66 30"></path>
-      <path style="--dur:4.2s;--d:-3.3s" d="M38 41 L46 51 L42 53 L51 63 M46 51 L56 53"></path>
-      <path style="--dur:2.6s;--d:-1.2s" d="M32 46 L34 56 L30 55 L33 67"></path>
-      <path style="--dur:3.7s;--d:-2.1s" d="M25 40 L17 49 L21 51 L12 60 M17 49 L7 47"></path>
-      <path style="--dur:3.2s;--d:-3.0s" d="M18 33 L7 35 L10 30 L-2 33"></path>
-      <path style="--dur:2.9s;--d:-1.5s" d="M21 26 L10 22 L13 27 L0 23"></path>
-    </svg>
+    <!-- Bio-electric lightning canvas. Unlike the old fixed SVG paths (which
+         only blinked their opacity and read as a sticker), JS redraws every
+         strike with fresh midpoint-displaced geometry on a small additive
+         canvas that overhangs the button. Hidden until the toss lands. -->
+    <canvas class="chat-fab-bolt" aria-hidden="true"></canvas>
   </button>
 
   <button class="chat-nudge" type="button" data-chat-nudge hidden>{copy.nudge}</button>
@@ -200,55 +191,78 @@ const copy = {
     cursor: pointer;
     box-shadow: none;
     transition: transform 0.18s ease, box-shadow 0.18s ease;
-    /* Entrance = an in-place coin toss: the button spins three full turns
-       (1080deg) on its own axis while ballooning and shrinking, lands with
-       a brightness flash and a lightning flare (chat-fab-landed), squashes,
-       and settles just above full size (chat-fab-big = 1.06) — no vertical
+    /* Entrance = an in-place coin toss: the button hops straight up ~44px
+       while flipping three full turns around its horizontal axis (rotateX
+       1080deg, like a coin thrown up), falls back, and hits the ground with
+       a brightness flash and a lightning wrap (chat-fab-landed), squashes,
+       and settles just above full size (chat-fab-big = 1.06). No horizontal
        travel. backwards holds the from-state during the delay; no forwards
        fill, so the hover transform keeps working afterwards. */
-    animation: chat-fab-in 2.4s ease-in-out 0.8s backwards;
+    animation: chat-fab-in 1.7s ease-in-out 0.45s backwards;
   }
 
   @keyframes chat-fab-in {
     0% {
       opacity: 0;
-      transform: scale(0.5) perspective(700px) rotateY(0deg);
+      transform: translate(0, 6px) scale(0.5) perspective(700px) rotateX(0deg);
       filter: brightness(1);
-      /* Thrown upward (in scale), decelerating into the apex. */
-      animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+      /* Tossed upward, decelerating into the apex. */
+      animation-timing-function: cubic-bezier(0.16, 0.72, 0.35, 1);
     }
-    18% {
+    12% {
       opacity: 1;
-      transform: scale(1.3) perspective(700px) rotateY(210deg);
+      transform: translate(0, -22px) scale(0.92) perspective(700px) rotateX(240deg);
+      filter: brightness(1.15);
+      animation-timing-function: cubic-bezier(0.25, 0.55, 0.45, 1);
+    }
+    34% {
+      transform: translate(0, -44px) scale(1.16) perspective(700px) rotateX(520deg);
+      filter: brightness(1.22);
+      /* Apex — starts falling back, accelerating toward the ground. */
+      animation-timing-function: cubic-bezier(0.45, 0, 0.8, 0.55);
+    }
+    58% {
+      transform: translate(0, -34px) scale(1.2) perspective(700px) rotateX(800deg);
+      filter: brightness(1.15);
+      animation-timing-function: ease-in;
+    }
+    76% {
+      transform: translate(0, -8px) scale(1.08) perspective(700px) rotateX(1010deg);
+      filter: brightness(1.1);
+      animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4);
+    }
+    78% {
+      transform: translate(0, 2px) scale(0.9) perspective(700px) rotateX(1072deg);
+      /* Contact squash — the instant before the power-up burst. */
+      filter: brightness(1.15);
+      animation-timing-function: ease-out;
+    }
+    82% {
+      transform: translate(0, -1px) scale(1.34) perspective(700px) rotateX(1080deg);
+      /* Landing pop: the brightness peak lives on the star itself
+         (chat-star-in). The lightning burst fires on this same frame (JS
+         adds chat-fab-landed / armBolts at 82%, not animationend). */
+      filter: brightness(1.22);
+      animation-timing-function: ease-out;
+    }
+    86% {
+      transform: translate(-2px, 0) scale(1.04) perspective(700px) rotateX(1080deg);
       filter: brightness(1.12);
       animation-timing-function: ease-in-out;
     }
-    38% {
-      transform: scale(1.35) perspective(700px) rotateY(470deg);
-      filter: brightness(1.18);
-      /* Falling (back down in scale), accelerating toward the ground. */
-      animation-timing-function: cubic-bezier(0.5, 0, 0.85, 0.6);
-    }
-    66% {
-      transform: scale(1.18) perspective(700px) rotateY(830deg);
-      filter: brightness(1.1);
-      animation-timing-function: ease-in;
-    }
-    82% {
-      transform: scale(1) perspective(700px) rotateY(1060deg);
-      /* Impact highlight — the lightning flares with it (JS adds
-         chat-fab-landed on animationend). */
-      filter: brightness(2.2);
-      animation-timing-function: ease-out;
-    }
     90% {
-      transform: scale(0.93) perspective(700px) rotateY(1080deg);
-      filter: brightness(1.7);
+      transform: translate(2px, 0) scale(1.12) perspective(700px) rotateX(1080deg);
+      filter: brightness(1.08);
+      animation-timing-function: ease-in-out;
+    }
+    94% {
+      transform: translate(-1px, 0) scale(1) perspective(700px) rotateX(1080deg);
+      filter: brightness(1.04);
       animation-timing-function: ease-out;
     }
     100% {
       opacity: 1;
-      transform: scale(1.06) perspective(700px) rotateY(1080deg);
+      transform: translate(0, 0) scale(1.06) perspective(700px) rotateX(1080deg);
       filter: brightness(1);
     }
   }
@@ -265,10 +279,38 @@ const copy = {
   }
 
   .chat-fab-star {
+    position: relative;
+    z-index: 1;
     width: 34px;
     height: 34px;
     flex: none;
     transform-origin: center;
+    /* Synced with the toss keyframes: the star swells and flares at the
+       impact frame (82%) — the "landing highlight" on the icon itself. */
+    animation: chat-star-in 1.7s ease-in-out 0.45s backwards;
+  }
+
+  @keyframes chat-star-in {
+    0%,
+    76% {
+      transform: scale(1);
+      filter: drop-shadow(0 0 0 rgba(125, 216, 255, 0));
+    }
+    82% {
+      transform: scale(1.42);
+      /* The landing highlight peaks on the subject itself: the star flashes
+         white-gold while the aura behind it stays golden. */
+      filter: brightness(2.1) drop-shadow(0 0 9px rgba(255, 232, 150, 1))
+        drop-shadow(0 0 26px rgba(255, 150, 24, 0.95));
+    }
+    90% {
+      transform: scale(0.94);
+      filter: brightness(1.2) drop-shadow(0 0 6px rgba(255, 220, 130, 0.7));
+    }
+    100% {
+      transform: scale(1);
+      filter: brightness(1) drop-shadow(0 0 0 rgba(255, 220, 130, 0));
+    }
   }
 
   /* After the coin-toss entrance lands, settle just above full size
@@ -279,140 +321,18 @@ const copy = {
     transform: scale(1.06);
   }
 
-  /* Dragon-ball lightning lives OUTSIDE the disc too: the svg box matches
-     the button but its content overflows it (bolt coordinates run past the
-     64x64 viewBox), so the bolts burst past the button silhouette instead of
-     hiding under the star. pointer-events keeps clicks on the button. */
+  /* Lightning canvas: larger than the button so arcs can reach ~50px past
+     the rim, centered on the star and painted over it. Geometry and glow
+     are drawn by JS each frame; nothing here animates. */
   .chat-fab-bolt {
     position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    overflow: visible;
+    left: 50%;
+    top: 50%;
+    z-index: 3;
+    width: 300px;
+    height: 300px;
+    margin: -150px 0 0 -150px;
     pointer-events: none;
-  }
-
-  .chat-fab-bolt path {
-    fill: none;
-    stroke: #eaf6ff;
-    /* Needle-thin: fat rounded strokes read as glowing sticks, not the
-       spiky bio-electric sparks of an SSJ2 aura. Butt caps + miter joins
-       keep every tip and bend sharp. */
-    stroke-width: 1.6;
-    stroke-linecap: butt;
-    stroke-linejoin: miter;
-    stroke-miterlimit: 4;
-    /* Hidden until the toss lands — nothing crackles mid-flight. */
-    opacity: 0;
-    filter: drop-shadow(0 0 2px #1ba1e3) drop-shadow(0 0 6px #5684d1);
-  }
-
-  /* Even-numbered sparks glow violet instead of cyan, so the nine bolts
-     alternate Gemini cyan/violet halos. */
-  .chat-fab-bolt path:nth-child(even) {
-    filter: drop-shadow(0 0 2px #9168c0) drop-shadow(0 0 6px #5684d1);
-  }
-
-  /* Sparks pop in and out: with steps(1, end) the bolt snaps between
-     full-bright, near-dark and mid levels instead of pulsing smoothly, and
-     each path carries its own --dur/--d so the nine sparks crackle out of
-     sync — some always blazing, some briefly gone. Attached only by the
-     landed rule: mid-toss the bolts stay at opacity 0. */
-  @keyframes chat-arc {
-    0% {
-      opacity: 1;
-    }
-    29% {
-      opacity: 1;
-    }
-    33% {
-      opacity: 0.1;
-    }
-    48% {
-      opacity: 0.1;
-    }
-    52% {
-      opacity: 0.9;
-    }
-    74% {
-      opacity: 0.9;
-    }
-    78% {
-      opacity: 0.3;
-    }
-    86% {
-      opacity: 0.3;
-    }
-    90% {
-      opacity: 1;
-    }
-    100% {
-      opacity: 1;
-    }
-  }
-
-  /* Landing flare: the instant the toss touches down, the bolts spike to
-     full brightness with a wide glow and the surface sheen washes bright —
-     then both decay back to the resident state over 0.7s. From here on the
-     resident declarations below keep everything visible. */
-  /* Each spark runs the pop flicker on its own clock (inline --dur/--d),
-     then the one-shot landing flare rides along on top. */
-  .chat-fab-landed .chat-fab-bolt path {
-    opacity: 0.9;
-    animation:
-      chat-arc var(--dur, 3.4s) steps(1, end) var(--d, 0s) infinite,
-      chat-arc-flare 0.7s ease-out;
-  }
-
-  /* Higher specificity than the base .chat-fab::after (same pseudo-element,
-     written earlier in the sheet) so the resident sheen survives the flare
-     animation ending. */
-  .chat-fab.chat-fab-landed::after {
-    opacity: 0.16;
-    animation: chat-land-flash 0.7s ease-out;
-  }
-
-  @keyframes chat-arc-flare {
-    0% {
-      opacity: 1;
-      filter: drop-shadow(0 0 4px #1ba1e3) drop-shadow(0 0 12px #5684d1);
-    }
-    100% {
-      opacity: 0.9;
-      filter: drop-shadow(0 0 2px #1ba1e3) drop-shadow(0 0 6px #5684d1);
-    }
-  }
-
-  @keyframes chat-land-flash {
-    0% {
-      opacity: 1;
-    }
-    100% {
-      opacity: 0.16;
-    }
-  }
-
-  /* A faint constant electric sheen over the button face, sitting under
-     the arcs — hidden until the toss lands, and with no animation of its
-     own beyond the one-shot landing flash (survives reduced-motion). */
-  .chat-fab::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: 999px;
-    background: radial-gradient(
-      circle at 50% 38%,
-      rgba(150, 200, 255, 0.5),
-      rgba(86, 132, 209, 0.18) 55%,
-      transparent 75%
-    );
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  /* The visitor is using the chat — hold the arc flow still. */
-  .chat-fab[aria-expanded='true'] .chat-fab-bolt path {
-    animation-play-state: paused;
   }
 
   /* Idle particle breath: every ~3s the icon exhales a puff of small
@@ -522,13 +442,7 @@ const copy = {
 
   @media (prefers-reduced-motion: reduce) {
     .chat-fab,
-    .chat-fab-bolt path,
-    /* The landed rules outrank the plain selectors above — name them too
-       so no dash flow or one-shot flare survives reduced motion. The
-       resident opacities still apply (static, no movement). */
-    .chat-fab-landed .chat-fab-bolt path,
-    .chat-fab::after,
-    .chat-fab.chat-fab-landed::after,
+    .chat-fab-star,
     .chat-particle,
     .chat-nudge {
       animation: none;
@@ -862,6 +776,7 @@ const copy = {
       } else {
         resumeTips();
       }
+      syncBolts();
     };
 
     toggles.forEach((t) =>
@@ -871,24 +786,429 @@ const copy = {
     // Starburst on FAB press: six dots scatter outward, then remove
     // themselves. Skipped entirely under prefers-reduced-motion.
     const fab = root.querySelector<HTMLButtonElement>('.chat-fab');
-    // Settle at 1.06 and arm the landing flare once the in-place coin-toss
-    // entrance lands — classes rather than fill-mode: forwards, so hover
-    // keeps control of the transform. With reduced motion there is no
-    // entrance to finish, so land immediately (static arcs, no toss).
+
+    // ---- Procedural SSJ-style bio-electric lightning ----------------------
+    // Two arc families share one canvas:
+    //  · wrap  — a zigzag channel that hugs the button rim and sweeps around
+    //            it, like Super Saiyan aura lightning crawling over the body;
+    //  · spike — a radial bolt that shoots from the star out past the rim.
+    // Every arc re-carves itself every ~30-50ms, so the channels genuinely
+    // crackle and jump instead of blinking a fixed shape. Drawn as a
+    // saturated Gemini-colored bloom beneath a white-hot core; the bloom is
+    // normal-blended (additive color vanishes on the bright portrait behind
+    // the FAB), the inner glow and core are additive so they burn on dark.
+    const boltCanvas = fab?.querySelector<HTMLCanvasElement>('.chat-fab-bolt');
+    const boltCtx = boltCanvas?.getContext('2d') ?? null;
+    const BOLT_SIZE = 300;
+    const BOLT_CENTER = BOLT_SIZE / 2;
+    const BOLT_DPR = Math.min(window.devicePixelRatio || 1, 2);
+    if (boltCanvas) {
+      boltCanvas.width = Math.round(BOLT_SIZE * BOLT_DPR);
+      boltCanvas.height = Math.round(BOLT_SIZE * BOLT_DPR);
+    }
+
+    type BoltPoint = { x: number; y: number };
+    type BoltColor = { glow: string; deep: string };
+    type BoltFork = { pts: BoltPoint[]; width: number };
+    type BoltArc = {
+      born: number;
+      life: number;
+      regenAt: number;
+      kind: 'wrap' | 'spike';
+      angle: number;
+      sweep: number;
+      drift: number;
+      r0: number;
+      r1: number;
+      jitter: number;
+      width: number;
+      color: BoltColor;
+      big: boolean;
+      pts: BoltPoint[];
+      forks: BoltFork[];
+      alpha?: number;
+    };
+    // SSJ2 Gohan bio-electric bolts: white-hot core with a cold blue rim.
+    const BOLT_COLORS: BoltColor[] = [
+      { glow: '205, 235, 255', deep: '20, 105, 200' }, // ice white-blue
+      { glow: '232, 246, 255', deep: '70, 140, 225' }, // pale blue-white
+      { glow: '186, 226, 255', deep: '12, 86, 178' }, // deeper blue rim
+    ];
+    const boltRand = (min: number, max: number) => min + Math.random() * (max - min);
+
+    // Midpoint displacement: recursively shove each segment's midpoint
+    // sideways so every redraw yields a genuinely jagged channel.
+    const jagged = (a: BoltPoint, b: BoltPoint, disp: number, depth: number, out: BoltPoint[]) => {
+      if (depth <= 0) {
+        out.push(b);
+        return;
+      }
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const off = (Math.random() * 2 - 1) * disp;
+      const mid = {
+        x: (a.x + b.x) / 2 - (dy / len) * off,
+        y: (a.y + b.y) / 2 + (dx / len) * off,
+      };
+      jagged(a, mid, disp * 0.56, depth - 1, out);
+      jagged(mid, b, disp * 0.56, depth - 1, out);
+    };
+    const boltLine = (a: BoltPoint, b: BoltPoint, disp: number, depth: number) => {
+      const out: BoltPoint[] = [a];
+      jagged(a, b, disp, depth, out);
+      return out;
+    };
+
+    const carveArc = (arc: BoltArc) => {
+      if (arc.kind === 'wrap') {
+        // Zigzag hugging the rim: alternating in/out radial kinks along an
+        // angular sweep, tapering back to the rim at both ends.
+        const steps = arc.big
+          ? 8 + Math.floor(Math.random() * 2)
+          : 5 + Math.floor(Math.random() * 3);
+        const pts: BoltPoint[] = [];
+        for (let i = 0; i <= steps; i += 1) {
+          const u = i / steps;
+          const ang = arc.angle + arc.sweep * u;
+          const taper = Math.min(1, Math.sin(u * Math.PI) * 1.7);
+          // Mostly alternate in/out, but occasionally let two kinks in a row
+          // point the same way and vary the magnitude — strict alternation
+          // reads as an accordion ribbon rather than lightning.
+          const flip = Math.random() < 0.24 ? -1 : 1;
+          const kink =
+            (i % 2 === 0 ? -1 : 1) * flip * arc.jitter * taper * boltRand(0.35, 1.1);
+          const r = arc.r1 + kink;
+          pts.push({ x: Math.cos(ang) * r, y: Math.sin(ang) * r });
+        }
+        arc.pts = pts;
+        arc.forks = [];
+        // Short spikes peeling radially off the wrap, poking past the rim.
+        const spikeCount = arc.big ? 2 : Math.random() < 0.75 ? 1 : 0;
+        for (let i = 0; i < spikeCount; i += 1) {
+          const base = pts[1 + Math.floor(Math.random() * Math.max(1, pts.length - 2))];
+          const outAng = Math.atan2(base.y, base.x) + boltRand(-0.5, 0.5);
+          const len = boltRand(7, arc.big ? 22 : 14);
+          const tip = {
+            x: base.x + Math.cos(outAng) * len,
+            y: base.y + Math.sin(outAng) * len,
+          };
+          arc.forks.push({ pts: boltLine(base, tip, len * 0.26, 2), width: arc.width * 0.62 });
+        }
+        return;
+      }
+
+      const a = arc.angle;
+      const dir = a + arc.drift;
+      const start = { x: Math.cos(a) * arc.r0, y: Math.sin(a) * arc.r0 };
+      const end = { x: Math.cos(dir) * arc.r1, y: Math.sin(dir) * arc.r1 };
+      const len = Math.hypot(end.x - start.x, end.y - start.y);
+      // Fewer, sharper kinks read as lightning; dense small offsets read as
+      // a wavy squiggle. Depth 3 = 9 points with strong angular turns.
+      arc.pts = boltLine(start, end, len * 0.2, 3);
+      arc.forks = [];
+      const forkCount = arc.big ? 2 : Math.random() < 0.6 ? 1 : 0;
+      for (let i = 0; i < forkCount; i += 1) {
+        const base = arc.pts[2 + Math.floor(Math.random() * Math.max(1, arc.pts.length - 4))];
+        const spread = boltRand(0.45, 0.95) * (Math.random() < 0.5 ? -1 : 1);
+        const forkLen = len * boltRand(0.28, 0.5);
+        const tip = {
+          x: base.x + Math.cos(dir + spread) * forkLen,
+          y: base.y + Math.sin(dir + spread) * forkLen,
+        };
+        arc.forks.push({ pts: boltLine(base, tip, forkLen * 0.22, 2), width: arc.width * 0.62 });
+      }
+    };
+
+    const makeArc = (
+      born: number,
+      big: boolean,
+      kind?: 'wrap' | 'spike',
+      angle?: number,
+    ): BoltArc => {
+      const isWrap = kind ? kind === 'wrap' : Math.random() < 0.62;
+      const arc: BoltArc = {
+        born,
+        life: big ? boltRand(210, 340) : boltRand(100, 200),
+        regenAt: 0,
+        kind: isWrap ? 'wrap' : 'spike',
+        angle: angle ?? Math.random() * Math.PI * 2,
+        sweep: 0,
+        drift: boltRand(-0.22, 0.22),
+        r0: boltRand(13, 17),
+        r1: big ? boltRand(58, 84) : boltRand(44, 64),
+        jitter: boltRand(4, 8),
+        width: big ? boltRand(1.6, 2.1) : boltRand(1.0, 1.5),
+        color: BOLT_COLORS[Math.floor(Math.random() * BOLT_COLORS.length)],
+        big,
+        pts: [],
+        forks: [],
+      };
+      if (isWrap) {
+        const sweepMag = big ? boltRand(1.7, 3.0) : boltRand(0.65, 1.55);
+        arc.sweep = sweepMag * (Math.random() < 0.5 ? -1 : 1);
+        arc.r1 = big ? boltRand(34, 40) : boltRand(30, 36);
+        arc.jitter = big ? boltRand(6, 10) : boltRand(4, 8);
+      }
+      carveArc(arc);
+      return arc;
+    };
+
+    const tracePath = (ctx: CanvasRenderingContext2D, pts: BoltPoint[]) => {
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i += 1) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.stroke();
+    };
+
+    const paintScene = (now: number) => {
+      const ctx = boltCtx;
+      if (!ctx) return;
+      ctx.setTransform(BOLT_DPR, 0, 0, BOLT_DPR, 0, 0);
+      ctx.clearRect(0, 0, BOLT_SIZE, BOLT_SIZE);
+      if (!arcs.length) return;
+      ctx.translate(BOLT_CENTER, BOLT_CENTER);
+      ctx.lineJoin = 'miter';
+      ctx.miterLimit = 3;
+
+      // Pass 1 (source-over): saturated colored bloom, normal blend so the
+      // arcs survive on the light portrait behind the FAB.
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.shadowBlur = 0;
+      ctx.lineCap = 'butt';
+      for (const arc of arcs) {
+        const t = (now - arc.born) / arc.life;
+        if (t < 0 || t >= 1) continue;
+        if (now >= arc.regenAt) {
+          carveArc(arc);
+          arc.regenAt = now + boltRand(28, 56);
+        }
+        // Instant strike, brief hold, fast decay, plus per-frame jitter.
+        const envelope = t < 0.12 ? t / 0.12 : Math.pow(1 - (t - 0.12) / 0.88, 1.5);
+        const alpha = Math.min(1, envelope * (0.68 + Math.random() * 0.32));
+        arc.alpha = alpha;
+
+        ctx.globalAlpha = alpha * 0.72;
+        ctx.shadowColor = `rgba(${arc.color.deep}, 0.9)`;
+        ctx.shadowBlur = 5;
+        ctx.strokeStyle = `rgb(${arc.color.deep})`;
+        ctx.lineWidth = arc.width * 3;
+        tracePath(ctx, arc.pts);
+        for (const f of arc.forks) {
+          ctx.lineWidth = f.width * 3;
+          tracePath(ctx, f.pts);
+        }
+      }
+
+      // Pass 2 (additive): inner glow and white-hot core.
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'butt';
+      for (const arc of arcs) {
+        const alpha = arc.alpha ?? 0;
+        if (alpha <= 0) continue;
+
+        ctx.globalAlpha = alpha * 0.9;
+        ctx.shadowColor = `rgba(${arc.color.deep}, 0.95)`;
+        ctx.shadowBlur = 3;
+        ctx.strokeStyle = `rgb(${arc.color.glow})`;
+        ctx.lineWidth = arc.width * 1.5;
+        tracePath(ctx, arc.pts);
+        for (const f of arc.forks) {
+          ctx.lineWidth = f.width * 1.5;
+          tracePath(ctx, f.pts);
+        }
+
+        ctx.globalAlpha = alpha;
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = 'rgb(250, 253, 255)';
+        ctx.lineWidth = arc.width;
+        tracePath(ctx, arc.pts);
+        for (const f of arc.forks) {
+          ctx.lineWidth = f.width;
+          tracePath(ctx, f.pts);
+        }
+      }
+      ctx.globalAlpha = 1;
+      ctx.shadowBlur = 0;
+    };
+
+    let arcs: BoltArc[] = [];
+    let boltRaf = 0;
+    let boltPaused = true;
+    let boltsArmed = false;
+    const boltTimers = new Set<number>();
+
+    const boltLater = (fn: () => void, ms: number) => {
+      const id = window.setTimeout(() => {
+        boltTimers.delete(id);
+        fn();
+      }, ms);
+      boltTimers.add(id);
+    };
+
+    const boltFrame = () => {
+      boltRaf = 0;
+      if (!boltCtx || boltPaused) return;
+      // Use performance.now() rather than the rAF timestamp: when a timer
+      // (the 82% landing trigger) runs just before the rAF callback in the
+      // same frame, the rAF timestamp can precede the strike's born time,
+      // which would blank the canvas for the impact frame.
+      const now = performance.now();
+      arcs = arcs.filter((a) => now - a.born < a.life);
+      paintScene(now);
+      // Stop drawing while nothing is alive; spawnArc restarts the loop.
+      if (arcs.length && !boltPaused) boltRaf = requestAnimationFrame(boltFrame);
+    };
+
+    const spawnArc = (
+      now: number,
+      big: boolean,
+      kind?: 'wrap' | 'spike',
+      angle?: number,
+    ) => {
+      if (boltPaused || !boltCtx) return;
+      arcs.push(makeArc(now, big, kind, angle));
+      if (!boltRaf) boltRaf = requestAnimationFrame(boltFrame);
+    };
+
+    // SSJ aura: crackle is near-continuous — a fresh arc every 110-300ms,
+    // ~72% of them wrapping around the rim, with a big wrapping strike and
+    // 1-2 quick followers about every fourth crackle. No long dead gaps.
+    const fireCrackle = () => {
+      const now = performance.now();
+      if (Math.random() < 0.24) {
+        spawnArc(now, true, 'wrap');
+        boltLater(() => spawnArc(performance.now(), false, 'wrap'), boltRand(45, 95));
+        boltLater(() => spawnArc(performance.now(), false, 'spike'), boltRand(95, 170));
+      } else {
+        spawnArc(now, false, Math.random() < 0.72 ? 'wrap' : 'spike');
+        if (Math.random() < 0.36) {
+          boltLater(() => spawnArc(performance.now(), false), boltRand(40, 95));
+        }
+      }
+    };
+
+    const scheduleCrackle = () => {
+      if (boltPaused) return;
+      boltLater(() => {
+        if (boltPaused) return;
+        fireCrackle();
+        scheduleCrackle();
+      }, boltRand(95, 260));
+    };
+
+    // Landing strike: a full ring of wrapping arcs + radial spikes on the
+    // impact frame, two staggered follow-ups, then the crackle carries on.
+    const landBurst = () => {
+      const now = performance.now();
+      const base = Math.random() * Math.PI * 2;
+      for (let i = 0; i < 8; i += 1) {
+        arcs.push(
+          makeArc(
+            now,
+            i === 0 || i === 4,
+            'wrap',
+            base + (i * Math.PI * 2) / 8 + boltRand(-0.24, 0.24),
+          ),
+        );
+      }
+      for (let i = 0; i < 4; i += 1) arcs.push(makeArc(now, false, 'spike'));
+      boltLater(() => spawnArc(performance.now(), true, 'wrap'), 90);
+      boltLater(() => spawnArc(performance.now(), false, 'spike'), 165);
+      if (!boltRaf) boltRaf = requestAnimationFrame(boltFrame);
+    };
+
+    const clearCanvas = () => {
+      if (!boltCtx) return;
+      boltCtx.setTransform(BOLT_DPR, 0, 0, BOLT_DPR, 0, 0);
+      boltCtx.clearRect(0, 0, BOLT_SIZE, BOLT_SIZE);
+    };
+
+    const setBoltsPaused = (pause: boolean) => {
+      if (!boltCtx || pause === boltPaused) return;
+      boltPaused = pause;
+      if (pause) {
+        boltTimers.forEach((id) => window.clearTimeout(id));
+        boltTimers.clear();
+        arcs = [];
+        if (boltRaf) {
+          cancelAnimationFrame(boltRaf);
+          boltRaf = 0;
+        }
+        clearCanvas();
+      } else {
+        scheduleCrackle();
+      }
+    };
+
+    // Pause while the chat is open or the tab is hidden — same rule the old
+    // CSS pause applied, without leaking timers or a runaway rAF loop.
+    const syncBolts = () => {
+      if (!boltsArmed) return;
+      setBoltsPaused(document.hidden || !panel.hasAttribute('hidden'));
+    };
+
+    const armBolts = () => {
+      if (!boltCtx || boltsArmed) return;
+      boltsArmed = true;
+      if (reducedMotion) {
+        // One frozen frame of static arcs — decoration without motion.
+        arcs = [
+          makeArc(-60, true, 'wrap', -0.6),
+          makeArc(-55, false, 'wrap', 1.5),
+          makeArc(-55, false, 'wrap', 3.3),
+          makeArc(-60, false, 'spike'),
+          makeArc(-55, false, 'spike'),
+        ];
+        paintScene(0);
+        arcs = [];
+        return;
+      }
+      // Landing strike: full ring of arcs right away, then the crackle —
+      // unless the visitor already opened the panel or switched tabs.
+      const blocked = document.hidden || !panel.hasAttribute('hidden');
+      setBoltsPaused(blocked);
+      if (blocked) return;
+      landBurst();
+    };
+
+    // The impact frame is 82% into the 1.7s toss (the keyframes' brightness
+    // peak). The lightning burst and the sheen flash must land ON that frame
+    // — not 0.3s later at animationend — so animationstart arms a timer for
+    // the remaining 82% of the animation, reading the real duration off the
+    // running animation. chat-fab-big is safe to add mid-run: the animation
+    // keeps control of transform until it ends, then the class holds the same
+    // 1.06 end state; no forwards fill, so hover stays free. With reduced
+    // motion there is no entrance to finish, so land immediately (static
+    // arcs, no toss).
     if (fab) {
       if (reducedMotion) {
         fab.classList.add('chat-fab-big', 'chat-fab-landed');
+        armBolts();
       } else {
-        fab.addEventListener('animationend', (event) => {
+        const land = () => {
+          fab.classList.add('chat-fab-big', 'chat-fab-landed');
+          armBolts();
+        };
+        fab.addEventListener('animationstart', (event) => {
           if (
-            event.target === fab &&
-            (event as AnimationEvent).animationName === 'chat-fab-in'
+            event.target !== fab ||
+            (event as AnimationEvent).animationName !== 'chat-fab-in'
           ) {
-            fab.classList.add('chat-fab-big', 'chat-fab-landed');
+            return;
           }
+          const anim = fab
+            .getAnimations()
+            .find((a) => (a as CSSAnimation).animationName === 'chat-fab-in');
+          const timing = anim?.effect?.getComputedTiming();
+          const duration = Number(timing?.duration ?? 1700);
+          const delay = Number(timing?.delay ?? 0);
+          const active = Number(anim?.currentTime ?? delay) - delay;
+          window.setTimeout(land, Math.max(0, duration * 0.82 - active));
         });
       }
     }
+    document.addEventListener('visibilitychange', syncBolts);
     fab?.addEventListener('click', () => {
       if (reducedMotion) return;
       for (let i = 0; i < 6; i += 1) {
@@ -935,9 +1255,9 @@ const copy = {
       spawnMote();
     };
     if (fab && !reducedMotion) {
-      // Start after the in-place toss lands (0.8s delay + 2.4s run = 3.2s),
-      // so nothing moves around the button while it is still flipping.
-      window.setTimeout(drift, 3400);
+      // Start after the in-place toss lands (0.45s delay + 1.7s run = 2.15s),
+      // so nothing drifts around the button while it is still flipping.
+      window.setTimeout(drift, 2400);
       document.addEventListener('visibilitychange', () => {
         if (document.hidden && fab) {
           fab.querySelectorAll('.chat-particle').forEach((m) => m.remove());
